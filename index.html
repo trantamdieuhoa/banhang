@@ -35,6 +35,7 @@ button{cursor:pointer}
 #dau b{font-size:16px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #dau small{opacity:.85;font-size:12px}
 #dau .dong-bo{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:20px;padding:4px 10px;font-size:12px}
+#dau [data-a=taiLaiTatCa]{width:44px;height:44px;margin:-10px 0;padding:0;font-size:20px;flex:0 0 auto}   /* UX01: ⟳ dễ chạm (mạng tiệm hay chập); margin âm để đầu trang không cao thêm (ô tìm dính top:46px) */
 #noi-dung{padding:12px 12px 140px;max-width:640px;margin:0 auto}
 #nhac-sao-luu{display:flex;align-items:center;background:#fff3cd;color:#664d03;padding:8px 14px;font-size:13px;border-bottom:1px solid #ffe08a}
 #nhac-sao-luu button{margin-left:8px;background:none;border:1px solid #d9b44a;color:#664d03;border-radius:16px;padding:4px 10px;font-size:12px;cursor:pointer}
@@ -53,6 +54,7 @@ button{cursor:pointer}
 .hang-nut{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .hang-nut .nut{flex:1 1 auto}
 input.o,select.o,textarea.o{width:100%;border:1px solid var(--vien);border-radius:10px;padding:10px 12px;background:#fff;outline:none}
+input.o,select.o,textarea.o{font-size:16px}   /* UX01 – luật ios12: ô nhập ≥ 16px, iOS không tự phóng to */
 input.o:focus,select.o:focus,textarea.o:focus{border-color:var(--chinh);box-shadow:0 0 0 3px var(--chinh-nhat)}
 label.nhan{display:block;font-size:13px;color:var(--phu);margin:10px 0 4px}
 .goi-y{font-size:12px;color:var(--chinh);min-height:16px;margin-top:2px}
@@ -84,7 +86,7 @@ h3{font-size:15px;margin:4px 0 8px}
 /* Tab Hàng (2.9): nút vuông cùng cỡ, danh sách gọn 2 dòng, giá dồn bên phải, chữ cái phân nhóm */
 .nut-vuong{min-width:46px;height:46px;padding:0 10px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none}
 .loc button .dem-loc{opacity:.6;margin-left:4px;font-size:12px}
-.chon-dm{width:100%;margin-bottom:8px;font-size:15px;padding:10px 12px}
+.chon-dm{width:100%;margin-bottom:8px;font-size:16px;padding:10px 12px}
 .ds-hang>.muc{padding:8px 2px}
 .ds-hang .ten-hh{font-weight:600;font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ds-hang .phu-hh{font-size:12.5px;color:var(--phu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -107,10 +109,19 @@ a.nut{text-decoration:none;color:inherit}
 
 /* Giỏ hàng */
 .dong-gio{padding:10px 0;border-bottom:1px solid var(--vien)}
-.buoc{display:flex;align-items:center;border:1px solid var(--vien);border-radius:10px;overflow:hidden}
-.buoc button{border:0;background:var(--nen);width:38px;height:38px;font-size:20px}
-.buoc input{width:52px;border:0;text-align:center;height:38px;font-weight:600;outline:none}
+/* UX01: − 1 + tách rời, mỗi nút 44×44, cách ô số 8px; chữ trong ô 16px để iOS không tự phóng to */
+.buoc{display:flex;align-items:center}
+.buoc button{border:1px solid var(--vien);border-radius:10px;background:var(--nen);width:44px;height:44px;font-size:22px;padding:0}
+.buoc input{width:56px;height:44px;margin:0 8px;border:1px solid var(--vien);border-radius:10px;text-align:center;font-weight:600;font-size:16px;outline:none;background:#fff}
 .gia-sua{border:0;background:none;padding:0;color:var(--xanh);text-decoration:underline dotted;font-size:13px}
+/* UX01: trong giỏ, dòng giá (chạm để sửa giá) cao 32px, cách cụm − 1 + ≥ 8px; 🗑 to 44×44 */
+.dong-gio .gia-sua{display:inline-block;min-height:32px;padding:6px 0;margin-bottom:4px;font-size:14px}
+.dong-gio .nut-sua{width:44px;height:44px;font-size:20px;padding:0;margin-left:8px;flex:0 0 auto}
+#hoan-tac{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;background:var(--chu);color:#fff;border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;width:min(92vw,420px);box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:15px}
+#hoan-tac span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hoan-tac button{border:0;background:#fff;color:var(--chinh);font-weight:700;border-radius:10px;min-height:44px;padding:0 16px;margin-left:10px}
+/* Dải đang hiện → đệm đáy giỏ cho "Lưu đơn" / "Xoá hết đơn" nằm trên dải, không chạm nhầm Hoàn tác */
+body.co-hoan-tac #bang .than-bang{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .hinh-thuc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}
 .hinh-thuc button{border:1.5px solid var(--vien);background:#fff;border-radius:10px;padding:10px 4px;font-size:14px}
 .hinh-thuc button.chon{border-color:var(--chinh);background:var(--chinh-nhat);color:var(--chinh);font-weight:600}
@@ -220,7 +231,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.13';
+const BAN = '3.14';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -536,6 +547,7 @@ function moGioMoi() {
 }
 // Bỏ đơn đang mở (sau khi lưu xong / bấm Xoá) → chuyển sang đơn dở còn lại nếu có
 function xoaGioDangMo(g) {
+  boHoanTac();   // UX01: đơn đã lưu / xoá thì dải Hoàn tác không còn nghĩa
   g = g || S.gio; const dang = S.gio;
   S.gios = S.gios.filter(x => x !== g);
   if (!S.gios.length) S.gios.push(gioMoi());
@@ -636,7 +648,7 @@ function veBang() {
   $('#bang .than-bang').scrollTop = y;
   napAnh();
 }
-function dongBang() { const b = S.bangs.pop(); veBang(); if (b && b.khiDong) b.khiDong(); }
+function dongBang() { boHoanTac(); const b = S.bangs.pop(); veBang(); if (b && b.khiDong) b.khiDong(); }
 HD.dongBang = dongBang;
 document.addEventListener('click', e => { if (e.target.id === 'man-che') dongBang(); });  // bấm ra ngoài = đóng
 
@@ -1129,7 +1141,7 @@ function veGio() {
         <input value="${so(d.sl)}" inputmode="decimal" data-d="soLuong" data-idx="${i}"><button data-a="themSL" data-i="${i}">+</button></div>
         <div class="gian"></div><b class="tien">${tien(d.sl * d.gia)}</b></div></div>`).join('')}
       <div class="tong-dong" style="margin-top:8px"><span>Tiền hàng</span><b class="tien">${tien(t.tth)}</b></div>
-      <div class="tong-dong"><span>Chiết khấu</span><span style="width:130px"><input class="o" style="padding:6px 10px;text-align:right" inputmode="decimal" data-d="chietKhau" value="${esc(g.ck)}" placeholder="10k / 5%"></span></div>
+      <div class="tong-dong"><span>Chiết khấu</span><span style="width:130px"><input class="o" style="padding:10px;text-align:right" inputmode="decimal" data-d="chietKhau" value="${esc(g.ck)}" placeholder="10k / 5%"></span></div>
       ${t.ck ? `<div class="tong-dong mo"><span></span><span>− ${tien(t.ck)}${/%/.test(g.ck) ? ' (' + esc(g.ck.trim()) + ')' : ''}</span></div>` : ''}
       ${t.ck && t.ck >= t.tth ? '<div class="tong-dong"><span></span><span class="no">⚠ Chiết khấu ≥ tiền hàng – kiểm tra lại</span></div>' : ''}
       ${veTruGio(t)}
@@ -1157,7 +1169,27 @@ HD.botSL = el => { const d = S.gio.dong[el.dataset.i]; if (d.sl > buocSL(d)) { d
 DOI.soLuong = el => { const d = S.gio.dong[el.dataset.idx]; const n = docSo(el.value); if (n > 0) d.sl = n; capNhatGio(); };
 DOI.chietKhau = el => { S.gio.ck = el.value; capNhatGio(); };
 DOI.ghiChu = el => { S.gio.gc = el.value; luuGio(); };
-HD.xoaDong = el => { S.gio.dong.splice(el.dataset.i, 1); capNhatGio(); if (S.tab === 'ban') veKetQua(); };
+// UX01: xoá món không hỏi (bán cho nhanh) nhưng hiện dải "Hoàn tác" 5 giây – lỡ chạm thì lấy lại đúng món, đúng chỗ
+let hoanTac = null;
+HD.xoaDong = el => {
+  const g = S.gio, i = +el.dataset.i, d = g.dong.splice(i, 1)[0]; if (!d) return;
+  capNhatGio(); if (S.tab === 'ban') veKetQua();
+  boHoanTac();
+  const dai = document.createElement('div'); dai.id = 'hoan-tac';
+  dai.innerHTML = '<span>Đã xoá <b></b></span><button data-a="hoanTacXoa">Hoàn tác</button>';
+  dai.querySelector('b').textContent = d.ten; document.body.appendChild(dai); document.body.classList.add('co-hoan-tac');
+  hoanTac = { g, i, d, hen: setTimeout(boHoanTac, 5000) };
+};
+// Gỡ dải (hết 5 giây, bấm Hoàn tác, đóng giỏ, lưu / xoá đơn)
+function boHoanTac() {
+  if (hoanTac) clearTimeout(hoanTac.hen); hoanTac = null;
+  const dai = $('#hoan-tac'); if (dai) dai.remove(); document.body.classList.remove('co-hoan-tac');
+}
+HD.hoanTacXoa = () => {
+  const h = hoanTac; if (!h) return; boHoanTac();
+  if (S.gio !== h.g) return thongBao('Đã sang đơn khác – không hoàn tác được', 'loi');
+  h.g.dong.splice(Math.min(h.i, h.g.dong.length), 0, h.d); capNhatGio(); if (S.tab === 'ban') veKetQua();
+};
 HD.chonHT = el => { S.gio.ht = el.dataset.h; capNhatGio(); };
 // Mặc định: có tên khách (đơn Zalo) → cần giao; khách lẻ → lấy tại quầy. Bấm để đổi.
 const canGiao = g => g.giao != null ? g.giao : !!(g.kh || g.khMoi);
