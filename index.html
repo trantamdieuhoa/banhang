@@ -162,7 +162,7 @@ body.co-hoan-tac #bang .than-bang{padding-bottom:calc(96px + env(safe-area-inset
 
 /* Hoá đơn */
 .hd-dong{display:flex;gap:8px;padding:6px 0;border-bottom:1px dotted var(--vien);font-size:14px}
-.hd-dong .gian{flex:1}
+.hd-dong .gian{flex:1;min-width:0;overflow-wrap:break-word;word-wrap:break-word;word-break:break-word}
 .qr{display:block;width:100%;max-width:300px;margin:8px auto;border-radius:10px;background:#fff}
 .anh-hd{width:100%;border:1px solid var(--vien);border-radius:8px;background:#fff}
 .cot{height:8px;background:var(--chinh);border-radius:4px;min-width:2px}
@@ -233,7 +233,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.15';
+const BAN = '3.16';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -656,7 +656,7 @@ document.addEventListener('click', e => { if (e.target.id === 'man-che') dongBan
 
 // Hộp nhập nhiều ô: hoi('Tiêu đề', [{k:'ten', nhan:'Tên', kieu:'text|tien|so|chon|hop', gt:'', ds:[...]}], 'Lưu')
 // → trả về Promise {ten:..., ...} hoặc null nếu bấm huỷ
-function hoi(tieuDe, o, chuNut, ghiChu) {
+function hoi(tieuDe, o, chuNut, ghiChu, chuHuy) {
   return new Promise(xong => {
     let daXong = false;
     const ket = v => { if (daXong) return; daXong = true; xong(v); };
@@ -683,7 +683,7 @@ function hoi(tieuDe, o, chuNut, ghiChu) {
           ${f.kieu === 'tien' ? `<div class="goi-y">${gt ? '= ' + tien(docTien(gt)) : 'Gõ 365 hoặc 365k = 365.000đ'}</div>` : ''}`;
         return `<label class="nhan" for="${id}">${esc(f.nhan)}</label>${o2}`;
       }).join('')}
-      <div class="hang-nut"><button type="button" class="nut" data-a="dongBang">Huỷ</button>
+      <div class="hang-nut"><button type="button" class="nut" data-a="dongBang">${esc(chuHuy || 'Huỷ')}</button>
         <button class="nut chinh" type="submit">${esc(chuNut || 'Đồng ý')}</button></div></form>`,
       () => ket(null));
     const form = $('#hop-hoi');
@@ -699,7 +699,7 @@ function hoi(tieuDe, o, chuNut, ghiChu) {
 }
 GO.xemTien = el => { const g = el.nextElementSibling;   // dòng "= 365.000đ" ngay dưới ô nhập
   if (g && g.classList.contains('goi-y')) g.textContent = el.value ? '= ' + tien(docTien(el.value)) : ''; };
-async function xacNhan(cauHoi, chuNut) { const v = await hoi('Xác nhận', [], chuNut || 'Đồng ý', esc(cauHoi)); return !!v; }
+async function xacNhan(cauHoi, chuNut, chuHuy) { const v = await hoi('Xác nhận', [], chuNut || 'Đồng ý', esc(cauHoi), chuHuy); return !!v; }
 
 // ── 5c. QUÉT MÃ VẠCH ─────────────────────────────────────────────────
 // Camera iPhone đọc mã vạch (EAN-13 trên lon/chai/gói, ITF-14 trên thùng, Code 128, QR).
@@ -3444,6 +3444,9 @@ HD.kiemKho = async () => {
   ], 'Lưu tồn kho', 'Bán hàng sẽ tự trừ, nhập hàng tự cộng. Ví dụ đếm được 2 thùng 5 hộp: nhập 2, chọn thùng, cộng thêm 5.');
   if (!v) return;
   const ton = v.bo ? null : +(v.sl * Number(v.qd) + v.le).toFixed(3);
+  // KK01: docSo('') = 0 nên để trống ô số cũng ra 0 → trước đây lặng lẽ ghi "hết hàng". Giờ tồn = 0 thì hỏi lại;
+  // "Không" = không lưu gì cả (kể cả tồn tối thiểu), món giữ nguyên như trước khi mở.
+  if (ton === 0 && !await xacNhan(`Lưu tồn kho = 0 (hết hàng) cho "${h.ten}"?\nChưa nhập số đếm được? Bấm Không rồi mở lại Kiểm kho để nhập.`, 'Đúng, hết hàng', 'Không')) return;
   await rpc('kiem_kho_cap_nhat', { p: { items: [{ hang_hoa_id: h.id, ton_kho: ton, ton_toi_thieu: v.min || null }] } });
   thongBao(ton == null ? 'Đã thôi theo dõi tồn' : 'Tồn kho: ' + so(ton) + ' ' + h.don_vi, 'tot');
   await taiHang(true); await taiLaiHangDangXem(); if (S.tab === 'hang') veDsHang();
