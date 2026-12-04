@@ -51,7 +51,10 @@ button{cursor:pointer}
 .nut.do{color:var(--do);border-color:#fecaca}
 .nut.nho{padding:6px 10px;font-size:13px}
 .nut:disabled{opacity:.5}
-.hang-nut{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* GD01: iOS 12 không hiểu `gap` của flex → nút dính sát. Dùng lề từng nút + lề âm ở khung (khoảng cách y như gap cũ, cả khi xuống dòng) */
+.hang-nut{display:flex;flex-wrap:wrap;margin:10px -8px -8px 0}
+.hang-nut > *{margin:0 8px 8px 0}
+.hang-nut:empty{margin-bottom:0}   /* khung không có nút (nhân viên thiếu quyền): giữ khoảng cách như cũ, không kéo nội dung dưới lên */
 .hang-nut .nut{flex:1 1 auto}
 input.o,select.o,textarea.o{width:100%;border:1px solid var(--vien);border-radius:10px;padding:10px 12px;background:#fff;outline:none}
 input.o,select.o,textarea.o{font-size:16px}   /* UX01 – luật ios12: ô nhập ≥ 16px, iOS không tự phóng to */
@@ -70,7 +73,8 @@ label.nhan{display:block;font-size:13px;color:var(--phu);margin:10px 0 4px}
 .ds>.muc{padding:11px 2px;border-bottom:1px solid var(--vien)}
 .ds>.muc:last-child{border-bottom:0}
 .trong{text-align:center;color:var(--phu);padding:30px 10px}
-.loc{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.loc{display:flex;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.loc > * + *{margin-left:6px}   /* GD01: thay gap (iOS 12); 1 dòng cuộn ngang nên chỉ cần lề trái */
 .loc button{border:1px solid var(--vien);background:var(--the);border-radius:20px;padding:6px 12px;font-size:13px;white-space:nowrap}
 .loc button.chon{background:var(--chu);border-color:var(--chu);color:#fff}
 h3{font-size:15px;margin:4px 0 8px}
@@ -95,9 +99,11 @@ h3{font-size:15px;margin:4px 0 8px}
 .chu-cai{position:sticky;top:104px;z-index:2;background:var(--nen);font-weight:700;font-size:13px;color:var(--chinh);padding:4px 4px;margin:0 -12px;padding-left:14px;border-bottom:1px solid var(--vien)}
 .hh{background:var(--the);border:1px solid var(--vien);border-radius:var(--bo);padding:10px 12px;margin-bottom:8px}
 .hh-ten{font-weight:600;overflow-wrap:break-word;word-wrap:break-word;word-break:break-word}   /* tên dài liền tự xuống dòng (lỗi lọt 2/12) */
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;margin:8px -6px -6px 0}
+.chips > *{margin:0 6px 6px 0}
+.chips:empty{margin-bottom:0}   /* GD01: thay gap (iOS 12) */
 a.nut{text-decoration:none;color:inherit}
-.don-tam{flex-wrap:nowrap;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}.don-tam .chip{white-space:nowrap;flex:none}
+.don-tam{flex-wrap:nowrap;overflow-x:auto;margin:0 0 2px;padding-bottom:2px}.don-tam:empty{margin-bottom:8px}.don-tam .chip{white-space:nowrap;flex:none}
 .chip{border:1px solid var(--chinh);color:var(--chinh);background:#fff;border-radius:10px;padding:7px 10px;font-size:14px;position:relative}
 .chip b{font-weight:700}
 .chip.phu{border-style:dashed;border-color:var(--vien);color:var(--phu)}
@@ -233,7 +239,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.16';
+const BAN = '3.17';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -2232,10 +2238,7 @@ function veChiTietKhach(x) {
       ${k.ghi_chu ? `<div class="mo" style="margin-top:6px">📝 ${esc(k.ghi_chu)}</div>` : ''}
       ${xemNo() ? `<div class="dong" style="margin-top:10px"><div class="gian"><span class="mo">Đang nợ</span><div class="so-lon ${tongNo ? 'no' : ''} tien">${tien(tongNo)}</div></div>
         ${k.han_muc_no > 0 ? `<span class="mo">hạn mức ${tien(k.han_muc_no)}</span>` : ''}</div>` : ''}
-      <div class="hang-nut">
-        ${tongNo > 0 && !laLe && coQuyen('thu_no') ? `<button class="nut chinh" data-a="thuNo">💵 Thu nợ</button><button class="nut" data-a="nhacNo">📋 Copy nhắc nợ</button>` : ''}
-        ${!laLe ? `<button class="nut" data-a="lenDonChoKhach">🛒 Lên đơn</button>` : ''}
-        ${coQuyen('sua_khach') ? '<button class="nut" data-a="suaKhach">✎ Sửa</button>' : ''}</div>
+      <div class="hang-nut">${tongNo > 0 && !laLe && coQuyen('thu_no') ? `<button class="nut chinh" data-a="thuNo">💵 Thu nợ</button><button class="nut" data-a="nhacNo">📋 Copy nhắc nợ</button>` : ''}${!laLe ? `<button class="nut" data-a="lenDonChoKhach">🛒 Lên đơn</button>` : ''}${coQuyen('sua_khach') ? '<button class="nut" data-a="suaKhach">✎ Sửa</button>' : ''}</div>
       ${qr && xemNo() ? `<img class="qr" src="${qr}" alt="QR trả nợ"><p class="mo" style="text-align:center;margin:0">Nội dung CK: <b>NO ${esc(k.id)}</b></p>` : ''}</div>
     ${(x.treo || []).length ? `<h3>⚠ Còn treo với khách (${x.treo.length})</h3><div class="the ds">${x.treo.map(v => `<div class="muc">
       <span class="the-nhan vang">${TREO_NHAN[v.loai] || ''}</span> ${esc(v.noi_dung)} <span class="mo">· ${ngayNgan(v.tao_luc)}</span>
@@ -2307,7 +2310,7 @@ HD.themKhach = async () => { const r = await formKhach(); if (r) veKhach(); };
 // Tab "Khách & nợ": 2 chế độ – Đang nợ (mặc định) / Tất cả khách. Ô tìm dùng chung.
 function veKhach() {
   if (S.kLoc === 'no' && !xemNo()) S.kLoc = 'tat';   // NV không có quyền xem nợ: mở thẳng danh sách tất cả khách
-  $('#noi-dung').innerHTML = `<div class="chips" style="margin:0 0 8px">
+  $('#noi-dung').innerHTML = `<div class="chips" style="margin:0 -6px 2px 0">
       ${coQuyen('xem_no') ? `<button class="chip${S.kLoc === 'no' ? '' : ' phu'}" data-a="locKhach" data-k="no">💰 Đang nợ</button>` : ''}
       <button class="chip${S.kLoc === 'tat' ? '' : ' phu'}" data-a="locKhach" data-k="tat">👥 Tất cả khách (${S.khach.length})</button></div>
     <div class="o-tim dong"><input class="o" data-i="timKhachTab" placeholder="Tìm tên quán / tên chủ / SĐT" value="${esc(S.timKhach)}" autocomplete="off">
@@ -2327,7 +2330,7 @@ HD.nhacHangLoat = el => chay(el, '…', async () => {
 });
 function veNhacNo() {
   const g = S.nh, ds = g.ds.filter(k => soNgayTruoc(k.ngay_no_cu_nhat) >= g.ngay);
-  return `<div class="chips" style="margin:0 0 8px">${[[7, 'Nợ quá 7 ngày'], [15, '> 15 ngày'], [30, '> 30 ngày'], [0, 'Tất cả']].map(([n, t]) =>
+  return `<div class="chips" style="margin:0 -6px 2px 0">${[[7, 'Nợ quá 7 ngày'], [15, '> 15 ngày'], [30, '> 30 ngày'], [0, 'Tất cả']].map(([n, t]) =>
       `<button class="chip${g.ngay === n ? '' : ' phu'}" data-a="nhLoc" data-n="${n}">${t}</button>`).join('')}</div>
     <p class="mo">${ds.length} khách · ${tien(ds.reduce((s, k) => s + Number(k.tong_no), 0))}. Bấm <b>📋 Copy</b> (app tự ghi đã nhắc) → bấm <b>Zalo</b> → dán gửi.</p>
     <div class="the ds">${ds.map(k => { const sdt = chiSo(k.sdt), da = k.nhac ? soNgayTruoc(k.nhac) : null, zl = zaloKhach(Object.assign({}, khTheoId(k.id) || {}, k));
@@ -3390,13 +3393,9 @@ function veChiTietHang(h) {
         <button class="nut nho do" data-a="boMaVach" data-ma="${esc(m.ma)}">Bỏ</button></div>`).join('')
         || '<p class="mo" style="margin:0">Chưa có mã vạch. Quét mã trên lon/chai/gói (và mã trên thùng nếu bán theo thùng).</p>'}
       ${h.dang_ban ? `<div class="hang-nut"><button class="nut" data-a="quetGanMa">📷 Quét gán mã</button><button class="nut" data-a="goGanMa">⌨ Gõ mã</button></div>` : ''}</div>
-    <div class="hang-nut">
-      ${h.dang_ban ? `<button class="nut chinh" data-a="banHangNay">🛒 Thêm vào đơn</button>` : ''}
-      ${chu || coQuyen('sua_hang') ? `<button class="nut" data-a="suaHangDangXem">✎ Sửa tên / giá</button>`
+    <div class="hang-nut">${h.dang_ban ? `<button class="nut chinh" data-a="banHangNay">🛒 Thêm vào đơn</button>` : ''}${chu || coQuyen('sua_hang') ? `<button class="nut" data-a="suaHangDangXem">✎ Sửa tên / giá</button>`
         : coQuyen('doi_gia_ban') ? (h.gia.length ? `<button class="nut" data-a="suaGiaNV" data-id="${esc(h.id)}">✎ Sửa giá</button>`
-          : h.dang_ban ? `<button class="nut" data-a="themGiaNV" data-id="${esc(h.id)}">＋ Nhập giá</button>` : '') : ''}
-      ${chu ? `<button class="nut ${h.dang_ban ? 'do' : ''}" data-a="batTatBan">${h.dang_ban ? 'Ngừng bán' : 'Bán lại'}</button>` : ''}
-    </div>`;
+          : h.dang_ban ? `<button class="nut" data-a="themGiaNV" data-id="${esc(h.id)}">＋ Nhập giá</button>` : '') : ''}${chu ? `<button class="nut ${h.dang_ban ? 'do' : ''}" data-a="batTatBan">${h.dang_ban ? 'Ngừng bán' : 'Bán lại'}</button>` : ''}</div>`;
 }
 // Mỗi NCC 1 dòng: giá lần cuối (quy ra đơn vị nhỏ nhất), ngày nhập, số lần. NCC đang hợp tác rẻ nhất (giá ≤ 60 ngày) có nhãn 💰.
 function veGiaNhapNcc(h) {
@@ -3525,13 +3524,11 @@ function veChiTietNcc(n) {
       ${n.so_tk || (n.anh_qr || []).length ? `<div style="margin-top:10px;border-top:1px dashed var(--vien);padding-top:10px">
         <span class="mo">Tài khoản nhận tiền</span><br>
         ${n.so_tk ? `🏦 <b>${esc(n.ten_ngan_hang || '')}</b> · <b>${esc(n.so_tk)}</b>${n.ten_tk ? '<br><span class="mo">' + esc(n.ten_tk) + '</span>' : ''}` : '<span class="mo">Có ảnh mã QR của NCC</span>'}
-        <div class="hang-nut" style="margin-top:6px">${coQuyen('tra_ncc') ? '<button class="nut chinh" data-a="nccQR">📱 Mã QR chuyển khoản</button>' : ''}
-          ${n.so_tk ? '<button class="nut" data-a="nccCopyTk">📋 Copy số TK</button>' : ''}</div></div>` : ''}
+        <div class="hang-nut" style="margin-top:6px">${coQuyen('tra_ncc') ? '<button class="nut chinh" data-a="nccQR">📱 Mã QR chuyển khoản</button>' : ''}${n.so_tk ? '<button class="nut" data-a="nccCopyTk">📋 Copy số TK</button>' : ''}</div></div>` : ''}
       ${n.han_no_ngay != null || n.dieu_kien_no ? `<p style="margin:8px 0 0">⏱ Được nợ <b>${n.han_no_ngay != null ? n.han_no_ngay + ' ngày' : '—'}</b>${n.dieu_kien_no ? ' · ' + esc(n.dieu_kien_no) : ''} ${nhanHanNcc(n.han)}</p>` : ''}
       ${n.lich_giao ? `<p class="mo" style="margin:8px 0 0">🚚 Lịch giao: ${esc(n.lich_giao)}</p>` : ''}
       ${n.ghi_chu ? `<p class="mo" style="margin:4px 0 0">📝 ${esc(n.ghi_chu)}</p>` : ''}
-      <div class="hang-nut">${n.hang.length ? '<button class="nut" data-a="nccCopyDat">📋 Copy tin đặt hàng</button>' : ''}
-        ${coQuyen('them_ncc') ? '<button class="nut" data-a="nccSua">✎ Sửa</button>' : ''}</div></div>
+      <div class="hang-nut">${n.hang.length ? '<button class="nut" data-a="nccCopyDat">📋 Copy tin đặt hàng</button>' : ''}${coQuyen('them_ncc') ? '<button class="nut" data-a="nccSua">✎ Sửa</button>' : ''}</div></div>
     ${veToaNcc(n)}
     <h3>Mặt hàng NCC này bỏ (${n.hang.length})${het.length ? ` · <span class="no">${het.length} sắp hết</span>` : ''}</h3>
     ${chu ? '<button class="nut chinh" style="width:100%;margin-bottom:8px" data-a="nccThemHang">＋ Thêm mặt hàng</button>' : ''}
@@ -3551,8 +3548,7 @@ function veToaNcc(n) {
       <div class="tong-dong"><span>Tổng tiền toa</span><span class="tien">${tien(no.tong_nhap)}</span></div>
       <div class="tong-dong"><span>Đã trả</span><span class="tien">${tien(no.da_tra)}</span></div>
       <div class="tong-dong lon"><span>Còn nợ NCC</span><span class="tien ${Number(no.con_no) > 0 ? 'no' : ''}">${tien(no.con_no)}</span></div>
-      <div class="hang-nut">${coQuyen('nhap_toa') ? '<button class="nut chinh" data-a="toaThem">📷 Thêm toa</button>' : ''}
-        ${coQuyen('tra_ncc') ? '<button class="nut" data-a="nccTra">💸 Trả tiền NCC</button>' : ''}</div></div>
+      <div class="hang-nut">${coQuyen('nhap_toa') ? '<button class="nut chinh" data-a="toaThem">📷 Thêm toa</button>' : ''}${coQuyen('tra_ncc') ? '<button class="nut" data-a="nccTra">💸 Trả tiền NCC</button>' : ''}</div></div>
     ${dong.length ? `<div class="the ds">${dong.map(d => d.loai === 'toa' ? `
       <div class="muc"><div class="dong"><span class="gian">🧾 <b>Toa${d.x.so_toa ? ' số ' + esc(d.x.so_toa) : ''}</b> · ${ngayNgan(d.x.ngay)}<br>
           <span class="mo">${esc(d.x.nguoi_nhap || '')}${d.x.ghi_chu ? ' · ' + esc(d.x.ghi_chu) : ''}</span></span>
