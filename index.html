@@ -239,7 +239,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.17';
+const BAN = '3.18';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -662,15 +662,20 @@ document.addEventListener('click', e => { if (e.target.id === 'man-che') dongBan
 
 // Hộp nhập nhiều ô: hoi('Tiêu đề', [{k:'ten', nhan:'Tên', kieu:'text|tien|so|chon|hop', gt:'', ds:[...]}], 'Lưu')
 // → trả về Promise {ten:..., ...} hoặc null nếu bấm huỷ
+// NCC02: {k, kieu:'khoi', html} = khối tự vẽ (không phải ô nhập); o.khiDoi = hàm(form) gọi ngay khi mở + mỗi lần gõ / đổi ô
+let khiDoiHoi = null;
+document.addEventListener('input', e => { if (khiDoiHoi && e.target.closest('#hop-hoi')) khiDoiHoi(); });
+document.addEventListener('change', e => { if (khiDoiHoi && e.target.closest('#hop-hoi')) khiDoiHoi(); });
 function hoi(tieuDe, o, chuNut, ghiChu, chuHuy) {
   return new Promise(xong => {
     let daXong = false;
-    const ket = v => { if (daXong) return; daXong = true; xong(v); };
+    const ket = v => { if (daXong) return; daXong = true; khiDoiHoi = null; xong(v); };
     moBang(tieuDe, () => `
       ${ghiChu ? `<p class="mo" style="white-space:pre-line">${ghiChu}</p>` : ''}
       <form id="hop-hoi">
       ${o.map((f, i) => {
         const id = 'h_' + f.k; const gt = f.gt == null ? '' : f.gt;
+        if (f.kieu === 'khoi') return `<div id="${id}">${f.html || ''}</div>`;
         if (f.kieu === 'hop') return `<label class="dong" style="margin-top:12px"><input type="checkbox" id="${id}" ${gt ? 'checked' : ''} style="width:20px;height:20px"> ${esc(f.nhan)}</label>`;
         // Ảnh: iPhone hỏi "Chụp ảnh / Thư viện ảnh / Chọn tệp". Chọn được nhiều ảnh.
         if (f.kieu === 'anh') return `<label class="nhan">${esc(f.nhan)}</label>
@@ -694,10 +699,12 @@ function hoi(tieuDe, o, chuNut, ghiChu, chuHuy) {
       () => ket(null));
     const form = $('#hop-hoi');
     const dau = form.querySelector('input:not([type=checkbox]):not([type=file]):not([type=date]),select'); if (dau) setTimeout(() => dau.focus(), 50);
+    // Gắn với ĐÚNG form của hộp này: hộp bị xoá không qua Huỷ / Lưu (vd đăng xuất xoá S.bangs) → tự bỏ, không chạy vào hộp khác
+    if (o.khiDoi) { khiDoiHoi = () => { if (form.parentNode && document.body.contains(form)) o.khiDoi(form); else khiDoiHoi = null; }; khiDoiHoi(); }
     form.onsubmit = ev => {
       ev.preventDefault();
       const v = {}; v._tho = {};   // _tho = chữ gốc người dùng gõ (phân biệt "để trống" với "0")
-      o.forEach(f => { const el = $('#h_' + f.k); if (el && f.kieu !== 'anh') v._tho[f.k] = el.type === 'checkbox' ? el.checked : el.value;
+      o.forEach(f => { if (f.kieu === 'khoi') return; const el = $('#h_' + f.k); if (el && f.kieu !== 'anh') v._tho[f.k] = el.type === 'checkbox' ? el.checked : el.value;
         v[f.k] = f.kieu === 'anh' ? Array.from(el.files || []) : f.kieu === 'ngay' ? el.value : f.kieu === 'hop' ? el.checked : f.kieu === 'tien' ? docTien(el.value) : f.kieu === 'so' ? docSo(el.value) : el.value.trim(); });
       ket(v); S.bangs.pop(); veBang();
     };
@@ -2828,6 +2835,7 @@ HD.suaCuaHang = async () => {
   const shop = S.cauHinh.cua_hang || {}, nh = S.cauHinh.ngan_hang || {};
   const v = await hoi('Cửa hàng & ngân hàng', [
     { k: 'ten', nhan: 'Tên cửa hàng (in trên hoá đơn)', gt: shop.ten }, { k: 'dia_chi', nhan: 'Địa chỉ', gt: shop.dia_chi },
+    { k: 'ten_cty', nhan: 'Tên công ty (ghi trong nội dung chuyển khoản trả NCC)', goiY: 'VD: CTY TNHH ABC', gt: shop.ten_cty },
     { k: 'sdt', nhan: 'Số điện thoại', kieu: 'sdt', gt: shop.sdt },
     { k: 'bin', nhan: 'Ngân hàng nhận tiền', kieu: 'chon', ds: NGAN_HANG, gt: nh.bin || '970436' },
     { k: 'so_tk', nhan: 'Số tài khoản', kieu: 'sdt', gt: nh.so_tk }, { k: 'ten_tk', nhan: 'Tên chủ tài khoản (KHÔNG DẤU, IN HOA)', gt: nh.ten_tk },
@@ -2835,7 +2843,7 @@ HD.suaCuaHang = async () => {
   if (!v) return;
   const tenNH = (NGAN_HANG.find(x => x[0] === v.bin) || [])[1];
   await Promise.all([
-    sua('cau_hinh', 'khoa=eq.cua_hang', { gia_tri: { ten: v.ten, dia_chi: v.dia_chi, sdt: v.sdt } }),
+    sua('cau_hinh', 'khoa=eq.cua_hang', { gia_tri: Object.assign({}, shop, { ten: v.ten, dia_chi: v.dia_chi, sdt: v.sdt, ten_cty: boDau(v.ten_cty).toUpperCase() }) }),
     sua('cau_hinh', 'khoa=eq.ngan_hang', { gia_tri: { bin: v.bin, ten_ngan_hang: tenNH, so_tk: chiSo(v.so_tk), ten_tk: boDau(v.ten_tk).toUpperCase() } }),
   ]);
   await taiCauHinh(); veKhung(); thongBao('Đã lưu', 'tot');
@@ -3599,11 +3607,17 @@ HD.toaThem = async () => {
 let toaMoi = null;
 // NCC01: mã QR chuyển khoản trả NCC – đúng số tiền, đúng nội dung; chuyển xong bấm "Ghi nhận"
 HD.nccCopyTk = () => { const n = nccDangMo(); copy(chiSo(n.so_tk)); };
+// NCC02: "<TÊN CÔNG TY> chuyen khoan <TÊN CHỦ TK NCC>" – công ty đặt ở Cửa hàng & ngân hàng (chưa đặt → tên cửa hàng);
+// NCC chưa ghi tên chủ TK → tên NCC bỏ dấu in hoa
+function ndTraNcc(n) {
+  const shop = S.cauHinh.cua_hang || {}, cty = shop.ten_cty || boDau(shop.ten || '').toUpperCase();
+  return ((cty ? cty + ' ' : '') + 'chuyen khoan ' + (n.ten_tk || boDau(n.ten || '').toUpperCase())).trim();
+}
 HD.nccQR = async () => {
-  const n = nccDangMo(), no = Number(n.no.con_no), shop = boDau((S.cauHinh.cua_hang || {}).ten || '').toUpperCase().slice(0, 20);
+  const n = nccDangMo(), no = Number(n.no.con_no);
   const v = await hoi('QR trả ' + n.ten, [
     { k: 'tien', nhan: 'Số tiền chuyển', kieu: 'tien', gt: no > 0 ? no : '' },
-    { k: 'nd', nhan: 'Nội dung chuyển khoản', gt: (shop ? shop + ' ' : '') + 'TT NO' },
+    { k: 'nd', nhan: 'Nội dung chuyển khoản', gt: ndTraNcc(n) },
   ], 'Tạo mã QR', no > 0 ? 'Đang nợ ' + tien(no) : '');
   if (!v || !(v.tien > 0)) return;
   const qr = linkQRTk(n, v.tien, v.nd), anh = (n.anh_qr || []).length;
@@ -3616,13 +3630,38 @@ HD.nccQR = async () => {
 };
 HD.nccTra = async () => {
   const n = nccDangMo(), no = Number(n.no.con_no), goi = S.nccTraGoi || {}; S.nccTraGoi = null;
-  const v = await hoi('Trả tiền – ' + n.ten, [
+  const coTK = !!(n.bin && chiSo(n.so_tk));
+  const daChuyen = !!goi.tien;   // đến từ "📱 Mã QR" → "✓ Đã chuyển": tiền ĐÃ đi, không hiện lại mã (tránh chuyển lần 2)
+  const o = [
     { k: 'tien', nhan: 'Số tiền trả', kieu: 'tien', gt: goi.tien || (no > 0 ? no : '') },
     { k: 'ht', nhan: 'Hình thức', kieu: 'chon', ds: ['Chuyển khoản', 'Tiền mặt'], gt: 'Chuyển khoản' },
+    { k: 'qr', kieu: 'khoi' },   // NCC02: mã QR hiện ngay dưới Hình thức khi chọn Chuyển khoản
+    { k: 'nd', nhan: 'Nội dung chuyển khoản', kieu: 'chu', gt: goi.gc || ndTraNcc(n) },
     { k: 'anh', nhan: 'Ảnh chuyển khoản / biên nhận', kieu: 'anh' },
-    { k: 'gc', nhan: 'Ghi chú', goiY: 'VD: trả toa ngày 20/10', gt: goi.gc || '' },
-  ], 'Ghi nhận', no > 0 ? 'Đang nợ ' + tien(no) : '');
+    { k: 'gc', nhan: 'Ghi chú', goiY: 'Để trống = lưu nội dung chuyển khoản', gt: goi.gc || '' },
+  ];
+  // Vẽ / cập nhật mã QR theo Hình thức, số tiền, nội dung. Đổi src ảnh sau 300ms ngừng gõ (khỏi tải ảnh mỗi phím).
+  let hen = null;
+  o.khiDoi = f => {
+    const ck = f.querySelector('#h_ht').value === 'Chuyển khoản', k = f.querySelector('#h_qr');
+    [f.querySelector('#h_nd'), f.querySelector('label[for=h_nd]')].forEach(e => { if (e) e.style.display = ck && coTK && !daChuyen ? '' : 'none'; });
+    const gc = f.querySelector('#h_gc'); if (gc) gc.placeholder = ck && coTK ? 'Để trống = lưu nội dung chuyển khoản' : 'VD: trả toa ngày 20/10';
+    if (!ck) { k.innerHTML = ''; return; }
+    if (daChuyen) { if (!k.querySelector('.da-ck')) k.innerHTML = '<p class="mo da-ck">✓ Đã chuyển qua mã QR – chỉ cần bấm Ghi nhận.</p>'; return; }
+    if (!coTK) { k.innerHTML = '<p class="mo">⚠ NCC chưa có số tài khoản – thêm ở ✎ Sửa NCC để hiện mã QR.</p>'; return; }
+    const st = docTien(f.querySelector('#h_tien').value), src = linkQRTk(n, st, f.querySelector('#h_nd').value.replace(/\s+/g, ' ').trim());
+    if (!k.querySelector('img.qr')) {
+      // mã ≤ 220px để iPhone thấy được nút Ghi nhận khỏi cuộn xa
+      k.innerHTML = `<img class="qr" src="${src}" alt="QR ${esc(n.ten)}" style="max-width:220px"><p class="mo" style="text-align:center;margin:4px 0 0">${esc(n.ten_ngan_hang || '')} · <b>${esc(n.so_tk)}</b><br>${esc(n.ten_tk || '')}</p>
+        <p class="mo" style="text-align:center;margin:2px 0 0">Trả bằng chính máy này: nhấn giữ mã → Lưu ảnh → mở app ngân hàng, chọn ảnh QR.</p>`;
+      return;
+    }
+    clearTimeout(hen); hen = setTimeout(() => { const im = k.querySelector('img.qr'); if (im && im.getAttribute('src') !== src) im.setAttribute('src', src); }, 300);
+  };
+  const v = await hoi('Trả tiền – ' + n.ten, o, 'Ghi nhận', no > 0 ? 'Đang nợ ' + tien(no) : '');
+  clearTimeout(hen);
   if (!v || v.tien <= 0) return;
+  if (!v.gc && v.ht === 'Chuyển khoản' && coTK) v.gc = v.nd.replace(/\s+/g, ' ');   // ghi chú trống → lưu nội dung CK để dò sao kê
   if (v.tien < 10000 && !await xacNhan('Trả chỉ ' + tien(v.tien) + '? Muốn 1.000.000đ thì gõ 1000k hoặc 1tr.', 'Đúng ' + tien(v.tien))) return;
   await cho('Đang lưu…', async () => {
     const anh = await taiNhieuAnh(v.anh, 'ck-ncc/' + n.id);
