@@ -239,7 +239,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.18';
+const BAN = '3.19';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -2835,7 +2835,7 @@ HD.suaCuaHang = async () => {
   const shop = S.cauHinh.cua_hang || {}, nh = S.cauHinh.ngan_hang || {};
   const v = await hoi('Cửa hàng & ngân hàng', [
     { k: 'ten', nhan: 'Tên cửa hàng (in trên hoá đơn)', gt: shop.ten }, { k: 'dia_chi', nhan: 'Địa chỉ', gt: shop.dia_chi },
-    { k: 'ten_cty', nhan: 'Tên công ty (ghi trong nội dung chuyển khoản trả NCC)', goiY: 'VD: CTY TNHH ABC', gt: shop.ten_cty },
+    { k: 'ten_cty', nhan: 'Tên công ty (ghi trong nội dung chuyển khoản trả NCC)', goiY: 'CTY TNHH PHAN PHOI TAM HOA', gt: shop.ten_cty },
     { k: 'sdt', nhan: 'Số điện thoại', kieu: 'sdt', gt: shop.sdt },
     { k: 'bin', nhan: 'Ngân hàng nhận tiền', kieu: 'chon', ds: NGAN_HANG, gt: nh.bin || '970436' },
     { k: 'so_tk', nhan: 'Số tài khoản', kieu: 'sdt', gt: nh.so_tk }, { k: 'ten_tk', nhan: 'Tên chủ tài khoản (KHÔNG DẤU, IN HOA)', gt: nh.ten_tk },
@@ -3607,10 +3607,11 @@ HD.toaThem = async () => {
 let toaMoi = null;
 // NCC01: mã QR chuyển khoản trả NCC – đúng số tiền, đúng nội dung; chuyển xong bấm "Ghi nhận"
 HD.nccCopyTk = () => { const n = nccDangMo(); copy(chiSo(n.so_tk)); };
-// NCC02: "<TÊN CÔNG TY> chuyen khoan <TÊN CHỦ TK NCC>" – công ty đặt ở Cửa hàng & ngân hàng (chưa đặt → tên cửa hàng);
+// NCC02: "<TÊN CÔNG TY> chuyen khoan <TÊN CHỦ TK NCC>" – công ty đặt ở Cửa hàng & ngân hàng;
 // NCC chưa ghi tên chủ TK → tên NCC bỏ dấu in hoa
 function ndTraNcc(n) {
-  const shop = S.cauHinh.cua_hang || {}, cty = shop.ten_cty || boDau(shop.ten || '').toUpperCase();
+  // Mẫu anh Tâm (06/12): "CTY TNHH PHAN PHOI TAM HOA chuyen khoan <tên công ty NCC>"; đổi tên công ty ở Cửa hàng & ngân hàng
+  const shop = S.cauHinh.cua_hang || {}, cty = shop.ten_cty || 'CTY TNHH PHAN PHOI TAM HOA';
   return ((cty ? cty + ' ' : '') + 'chuyen khoan ' + (n.ten_tk || boDau(n.ten || '').toUpperCase())).trim();
 }
 HD.nccQR = async () => {
