@@ -239,7 +239,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.19';
+const BAN = '3.20';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -331,13 +331,15 @@ function thongBao(msg, loai) {
   $('#thong-bao').appendChild(d); setTimeout(() => d.remove(), loai === 'loi' ? 5000 : 2500);
 }
 // Copy chữ: thử cách mới, không được thì cách cũ, vẫn không được thì hiện ra để tự chép
-async function copy(text) {
-  try { await navigator.clipboard.writeText(text); return thongBao('Đã copy – dán vào Zalo', 'tot'); } catch (e) {}
+// khongMoHop = true: chép không được thì KHÔNG mở hộp "Chép nội dung", trả false để chỗ gọi tự hiện ô chép (NN01)
+async function copy(text, khongMoHop) {
+  try { await navigator.clipboard.writeText(text); thongBao('Đã copy – dán vào Zalo', 'tot'); return true; } catch (e) {}
   const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
   document.body.appendChild(t); t.select(); let ok = false;
   try { ok = document.execCommand('copy'); } catch (e) {}
   t.remove();
-  if (ok) return thongBao('Đã copy – dán vào Zalo', 'tot');
+  if (ok) { thongBao('Đã copy – dán vào Zalo', 'tot'); return true; }
+  if (khongMoHop) return false;
   moBang('Chép nội dung', () => `<p class="mo">Nhấn giữ vào ô dưới → Chọn tất cả → Sao chép</p><textarea class="o" rows="14">${esc(text)}</textarea>`);
 }
 // QR VietQR cho 1 tài khoản bất kỳ {bin, so_tk, ten_tk} (NCC01: dùng để trả tiền NCC)
@@ -2177,7 +2179,7 @@ HD.anhHD = async el => {
 HD.chiaSeAnh = async () => {
   const b = S.bangs[S.bangs.length - 1];
   const blob = await (await fetch(b.anh)).blob();
-  const f = new File([blob], 'hoadon.png', { type: 'image/png' });
+  const f = new File([blob], b.tenAnh || 'hoadon.png', { type: 'image/png' });
   if (!navigator.canShare({ files: [f] })) return thongBao('Máy không hỗ trợ – nhấn giữ ảnh để chia sẻ', 'loi');
   try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') thongBao('Không chia sẻ được – nhấn giữ ảnh để chia sẻ', 'loi'); }
 };
@@ -2245,7 +2247,7 @@ function veChiTietKhach(x) {
       ${k.ghi_chu ? `<div class="mo" style="margin-top:6px">📝 ${esc(k.ghi_chu)}</div>` : ''}
       ${xemNo() ? `<div class="dong" style="margin-top:10px"><div class="gian"><span class="mo">Đang nợ</span><div class="so-lon ${tongNo ? 'no' : ''} tien">${tien(tongNo)}</div></div>
         ${k.han_muc_no > 0 ? `<span class="mo">hạn mức ${tien(k.han_muc_no)}</span>` : ''}</div>` : ''}
-      <div class="hang-nut">${tongNo > 0 && !laLe && coQuyen('thu_no') ? `<button class="nut chinh" data-a="thuNo">💵 Thu nợ</button><button class="nut" data-a="nhacNo">📋 Copy nhắc nợ</button>` : ''}${!laLe ? `<button class="nut" data-a="lenDonChoKhach">🛒 Lên đơn</button>` : ''}${coQuyen('sua_khach') ? '<button class="nut" data-a="suaKhach">✎ Sửa</button>' : ''}</div>
+      <div class="hang-nut">${tongNo > 0 && !laLe && coQuyen('thu_no') ? `<button class="nut chinh" data-a="thuNo">💵 Thu nợ</button><button class="nut" data-a="nhacNo">📋 Copy nhắc nợ</button><button class="nut" data-a="guiNhacNo">📤 Gửi nhắc nợ (ảnh QR)</button>` : ''}${!laLe ? `<button class="nut" data-a="lenDonChoKhach">🛒 Lên đơn</button>` : ''}${coQuyen('sua_khach') ? '<button class="nut" data-a="suaKhach">✎ Sửa</button>' : ''}</div>
       ${qr && xemNo() ? `<img class="qr" src="${qr}" alt="QR trả nợ"><p class="mo" style="text-align:center;margin:0">Nội dung CK: <b>NO ${esc(k.id)}</b></p>` : ''}</div>
     ${(x.treo || []).length ? `<h3>⚠ Còn treo với khách (${x.treo.length})</h3><div class="the ds">${x.treo.map(v => `<div class="muc">
       <span class="the-nhan vang">${TREO_NHAN[v.loai] || ''}</span> ${esc(v.noi_dung)} <span class="mo">· ${ngayNgan(v.tao_luc)}</span>
@@ -2272,8 +2274,56 @@ function tinNhacNo(k, no) {
   const shop = (S.cauHinh.cua_hang || {}).ten || 'cửa hàng', tong = no.reduce((s, d) => s + Number(d.con_no), 0);
   return `Chào anh/chị ${k.ten_chu || k.ten}, ${shop} xin gửi các đơn chưa thanh toán:\n` +
     no.map(d => `• ${d.id} (${ngayNgan(d.ngay)}): ${tien(d.con_no)}`).join('\n') +
-    `\nTỔNG CÒN NỢ: ${tien(tong)}\n` + (dongCK('NO ' + k.id) ? '\n' + dongCK('NO ' + k.id) + '\n' : '') + '\nCảm ơn anh/chị!';
+    `\nTỔNG CÒN NỢ: ${tien(tong)}\n` + (dongCK('NO ' + k.id) ? '\n' + dongCK('NO ' + k.id) + '\nSố tiền: ' + tien(tong) + '\n' : '') + '\nCảm ơn anh/chị!';
 }
+// NN01: ảnh nhắc nợ = các đơn còn nợ + TỔNG + mã VietQR ĐÚNG tổng nợ, nội dung "NO <mã khách>" (cùng mã đang hiện ở trang khách)
+// Cách vẽ giống veAnhHoaDon: ghi lệnh vẽ trước để biết chiều cao; ảnh QR làm "bẩn" canvas → gọi lại với khongQR (vẫn có số TK + số tiền)
+async function veAnhNhacNo(k, no, khongQR) {
+  const shop = S.cauHinh.cua_hang || {}, nh = S.cauHinh.ngan_hang || {}, tong = no.reduce((t, d) => t + Number(d.con_no), 0);
+  const W = 576, P = 24, c = document.createElement('canvas'), g = c.getContext('2d');
+  const F = (z, dam) => (dam ? 'bold ' : '') + z + 'px system-ui, Arial, sans-serif';
+  const chia = (t, rong, font) => { g.font = font; const tu = String(t).split(' '); const ra = []; let d0 = '';
+    tu.forEach(w => { const thu = d0 ? d0 + ' ' + w : w; if (g.measureText(thu).width > rong && d0) { ra.push(d0); d0 = w; } else d0 = thu; });
+    ra.push(d0); return ra; };
+  const ops = []; let y = P;
+  const viet = (t, font, canh, cao, mau) => { const yy = y + cao * 0.8; ops.push(() => { g.font = font; g.textAlign = canh || 'left'; g.fillStyle = mau || '#000';
+      g.fillText(t, canh === 'center' ? W / 2 : P, yy); }); y += cao; };
+  const ke = () => { const yy = y + 8; ops.push(() => { g.strokeStyle = '#999'; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(P, yy); g.lineTo(W - P, yy); g.stroke(); }); y += 16; };
+  const hai = (trai, phai, font, cao) => { const yy = y + cao * 0.8; ops.push(() => { g.font = font; g.fillStyle = '#000'; g.textAlign = 'left'; g.fillText(trai, P, yy);
+      g.textAlign = 'right'; g.fillText(phai, W - P, yy); }); y += cao; };
+  chia(shop.ten || 'CỬA HÀNG', W - 2 * P, F(28, 1)).forEach(t => viet(t, F(28, 1), 'center', 36));
+  if (shop.sdt) viet('ĐT: ' + shop.sdt, F(19), 'center', 25, '#333');
+  y += 6; viet('NHẮC THANH TOÁN', F(24, 1), 'center', 32); viet(ngayDayDu(new Date().toISOString()), F(19), 'center', 26, '#333');
+  ke(); chia('Khách: ' + k.ten + (k.ten_chu ? ' (' + k.ten_chu + ')' : ''), W - 2 * P, F(21, 1)).forEach(t => viet(t, F(21, 1), 'left', 30)); ke();
+  no.forEach(d => hai(d.id + '  (' + ngayNgan(d.ngay) + ')', tien(d.con_no), F(21), 30));
+  ke(); hai('TỔNG CÒN NỢ', tien(tong), F(27, 1), 40);
+  let anhQR = null; const lq = tong > 0 && !khongQR ? linkQR(tong, 'NO ' + k.id) : '';
+  if (lq) anhQR = await new Promise(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = lq; setTimeout(() => ok(null), 6000); });
+  if (anhQR) { const yy = y + 10, z = 300; ops.push(() => g.drawImage(anhQR, (W - z) / 2, yy, z, z * anhQR.height / anhQR.width)); y += 10 + z * anhQR.height / anhQR.width + 6; }
+  else if (nh.so_tk) { ke(); viet((nh.ten_ngan_hang || '') + ' ' + nh.so_tk, F(21, 1), 'center', 30); viet(nh.ten_tk || '', F(19), 'center', 26); }
+  // Nội dung CK to + đậm: khách gõ tay mà sai dòng này thì khó đối chiếu nợ
+  if (nh.so_tk) { viet('Số tiền: ' + tien(tong), F(21, 1), 'center', 30); viet('Nội dung CK: NO ' + k.id, F(21, 1), 'center', 30); }
+  ke(); viet('Cảm ơn anh/chị!', F(21), 'center', 30);
+  c.width = W; c.height = y + P; g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
+  ops.forEach(fn => fn());
+    try { return { url: c.toDataURL('image/png'), coQR: !!anhQR }; } catch (e) { return null; }
+}
+// Gửi nhắc nợ: copy tin chữ + mở ảnh có QR (📤 chia sẻ thẳng sang Zalo nếu máy cho, không thì nhấn giữ ảnh) + ghi đã nhắc
+// Máy chặn copy (Safari chặn khi đã qua 1 lần chờ mạng) → ô tin chữ nằm NGAY trong hộp ảnh, không mở thêm hộp chồng
+async function guiNhacNo(k, no) {
+  const tin = tinNhacNo(k, no), daCopy = await copy(tin, true);
+  const a = (await veAnhNhacNo(k, no)) || await veAnhNhacNo(k, no, true) || {}, url = a.url;
+  const coShare = url && navigator.canShare, coTK = !!(S.cauHinh.ngan_hang || {}).so_tk;
+  // KHÔNG bảo "Sao chép" ảnh: ảnh đè lên tin chữ vừa copy → dán ra ảnh, mất tin chữ (kiem-ux 07/12)
+  moBang('Nhắc nợ ' + k.ten, () => `<p class="mo">${daCopy ? 'Đã copy tin chữ. ' : ''}${coShare ? 'Bấm <b>📤 Gửi ảnh qua Zalo</b> (hoặc nhấn giữ ảnh → Lưu ảnh → gửi ảnh trong Zalo)' : 'Nhấn giữ ảnh → <b>Lưu ảnh</b> → mở Zalo gửi ảnh'}, rồi dán tin chữ.</p>
+    ${url && !a.coQR && coTK ? '<p class="no">⚠ Mạng yếu – ảnh chưa có mã QR, chỉ có số tài khoản. Muốn có mã: đóng lại, bấm gửi lần nữa.</p>' : ''}
+    ${url ? `<img class="anh-hd" src="${url}" alt="Nhắc nợ">` : '<p class="no">Không tạo được ảnh trên máy này – gửi tin chữ.</p>'}
+    ${coShare ? `<button class="nut chinh" style="width:100%;margin-top:10px" data-a="chiaSeAnh">📤 Gửi ảnh qua Zalo…</button>` : ''}
+    ${daCopy ? '' : `<p class="mo" style="margin-top:10px">Tin chữ: nhấn giữ ô dưới → Chọn tất cả → Sao chép</p><textarea class="o" rows="8">${esc(tin)}</textarea>`}`);
+  const b = S.bangs[S.bangs.length - 1]; b.anh = url; b.tenAnh = 'nhacno.png';
+  await rpc('da_nhac_no', { p_kh: k.id }).catch(() => {});
+}
+HD.guiNhacNo = el => { const { k, no } = khachDangMo(); return chay(el, 'Đang tạo…', () => guiNhacNo(k, no)); };
 HD.nhacNo = async () => { const { k, no } = khachDangMo(); await copy(tinNhacNo(k, no)); rpc('da_nhac_no', { p_kh: k.id }).catch(() => {}); };
 HD.lenDonChoKhach = () => {
   const { k } = khachDangMo();
@@ -2339,17 +2389,23 @@ function veNhacNo() {
   const g = S.nh, ds = g.ds.filter(k => soNgayTruoc(k.ngay_no_cu_nhat) >= g.ngay);
   return `<div class="chips" style="margin:0 -6px 2px 0">${[[7, 'Nợ quá 7 ngày'], [15, '> 15 ngày'], [30, '> 30 ngày'], [0, 'Tất cả']].map(([n, t]) =>
       `<button class="chip${g.ngay === n ? '' : ' phu'}" data-a="nhLoc" data-n="${n}">${t}</button>`).join('')}</div>
-    <p class="mo">${ds.length} khách · ${tien(ds.reduce((s, k) => s + Number(k.tong_no), 0))}. Bấm <b>📋 Copy</b> (app tự ghi đã nhắc) → bấm <b>Zalo</b> → dán gửi.</p>
+    <p class="mo">${ds.length} khách · ${tien(ds.reduce((s, k) => s + Number(k.tong_no), 0))}. Bấm <b>📋 Copy</b> (app tự ghi đã nhắc) → bấm <b>Zalo</b> → dán gửi; hoặc <b>📤 Ảnh QR</b> để gửi kèm mã chuyển khoản đúng số nợ.</p>
     <div class="the ds">${ds.map(k => { const sdt = chiSo(k.sdt), da = k.nhac ? soNgayTruoc(k.nhac) : null, zl = zaloKhach(Object.assign({}, khTheoId(k.id) || {}, k));
       return `<div class="muc"><div class="dong"><span class="gian"><b>${esc(k.ten)}</b><br>
           <span class="mo">nợ từ ${soNgayTruoc(k.ngay_no_cu_nhat)} ngày · ${k.so_don_no} đơn · </span>
           <span class="${da == null ? 'no' : 'mo'}">${da == null ? 'chưa nhắc' : da === 0 ? '✓ đã nhắc hôm nay' : 'nhắc ' + da + ' ngày trước'}</span></span>
           <b class="no tien">${tien(k.tong_no)}</b></div>
-        <div class="hang-nut" style="margin-top:6px"><button class="nut" data-a="nhCopy" data-id="${esc(k.id)}">📋 Copy tin</button>
+        <div class="hang-nut" style="margin-top:6px"><button class="nut" data-a="nhCopy" data-id="${esc(k.id)}">📋 Copy tin</button><button class="nut" data-a="nhGui" data-id="${esc(k.id)}">📤 Ảnh QR</button>
           ${zl ? `<a class="nut" href="${esc(zl)}" target="_blank" rel="noopener">Zalo</a>` : ''}${sdt ? `<a class="nut" href="tel:${sdt}">📞</a>` : ''}${!zl && !sdt ? '<span class="mo" style="align-self:center">chưa có SĐT</span>' : ''}
           <button class="nut" data-a="moKhach" data-id="${esc(k.id)}">Xem</button></div></div>`; }).join('') || '<div class="trong">Không có khách nào nợ quá ' + g.ngay + ' ngày 🎉</div>'}</div>`;
 }
 HD.nhLoc = el => { S.nh.ngay = +el.dataset.n; veBang(); };
+// Cả việc tải đơn nằm trong chay() → nút khoá ngay, mạng chậm bấm 2 lần không mở 2 hộp
+HD.nhGui = el => chay(el, '…', async () => {
+  const k = Object.assign({}, khTheoId(el.dataset.id) || {}, S.nh.ds.find(x => x.id === el.dataset.id));
+  const no = await api('v_don_hang?' + COT_DON + '&khach_hang_id=eq.' + k.id + '&con_no=gt.0&order=ngay');
+  await guiNhacNo(k, no); const d = S.nh.ds.find(x => x.id === k.id); if (d) d.nhac = new Date().toISOString();
+});
 HD.nhCopy = async el => {
   const k = Object.assign({}, khTheoId(el.dataset.id) || {}, S.nh.ds.find(x => x.id === el.dataset.id));
   const no = await api('v_don_hang?' + COT_DON + '&khach_hang_id=eq.' + k.id + '&con_no=gt.0&order=ngay');
