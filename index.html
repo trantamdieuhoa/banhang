@@ -122,6 +122,10 @@ a.nut{text-decoration:none;color:inherit}
 .gia-sua{border:0;background:none;padding:0;color:var(--xanh);text-decoration:underline dotted;font-size:13px}
 /* UX01: trong giỏ, dòng giá (chạm để sửa giá) cao 32px, cách cụm − 1 + ≥ 8px; 🗑 to 44×44 */
 .dong-gio .gia-sua{display:inline-block;min-height:32px;padding:6px 0;margin-bottom:4px;font-size:14px}
+/* GG01: thành tiền dòng hàng bấm được để sửa theo tổng */
+#hop-hoi label.dong{min-height:44px;margin-bottom:8px}   /* ô tích trong hộp hỏi: cả dòng dễ chạm (GG01) */
+.tien-sua{border:0;background:none;padding:0 0 0 8px;min-height:44px;color:inherit;font:inherit;cursor:pointer}
+.tien-sua .tien{-webkit-text-decoration:underline dotted;text-decoration:underline dotted;text-underline-offset:3px}
 .dong-gio .nut-sua{width:44px;height:44px;font-size:20px;padding:0;margin-left:8px;flex:0 0 auto}
 /* Tên món dài liền (mã hàng, chữ không dấu cách) phải tự xuống dòng – không thì giỏ tràn ngang, chạm lệch chỗ (lỗi lọt 2/12) */
 .dong-gio .gian{min-width:0;overflow-wrap:break-word;word-wrap:break-word;word-break:break-word}
@@ -239,7 +243,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.20';
+const BAN = '3.21';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -1156,7 +1160,7 @@ function veGio() {
         <button class="nut-sua" data-a="xoaDong" data-i="${i}">🗑</button></div>
       <div class="dong" style="margin-top:6px"><div class="buoc"><button data-a="botSL" data-i="${i}">−</button>
         <input value="${so(d.sl)}" inputmode="decimal" data-d="soLuong" data-idx="${i}"><button data-a="themSL" data-i="${i}">+</button></div>
-        <div class="gian"></div><b class="tien">${tien(d.sl * d.gia)}</b></div></div>`).join('')}
+        <div class="gian"></div><button class="tien-sua" data-a="suaTienDong" data-i="${i}"><b class="tien">${tien(d.sl * d.gia)}</b></button></div></div>`).join('')}
       <div class="tong-dong" style="margin-top:8px"><span>Tiền hàng</span><b class="tien">${tien(t.tth)}</b></div>
       <div class="tong-dong"><span>Chiết khấu</span><span style="width:130px"><input class="o" style="padding:10px;text-align:right" inputmode="decimal" data-d="chietKhau" value="${esc(g.ck)}" placeholder="10k / 5%"></span></div>
       ${t.ck ? `<div class="tong-dong mo"><span></span><span>− ${tien(t.ck)}${/%/.test(g.ck) ? ' (' + esc(g.ck.trim()) + ')' : ''}</span></div>` : ''}
@@ -1216,10 +1220,46 @@ HD.dungGiaMoi = el => { const d = S.gio.dong[el.dataset.i]; const g = giaHienTai
 HD.suaGiaDong = async el => {
   const d = S.gio.dong[el.dataset.i];
   const v = await hoi('Giá ' + d.ten + ' (' + d.qc + ')', [{ k: 'gia', nhan: 'Giá bán cho đơn này', kieu: 'tien', gt: d.gia }],
-    'Đổi giá', (d.giaBang != null ? 'Giá bảng: ' + tien(d.giaBang) + '. Chỉ đổi cho đơn này, không đổi bảng giá.' : '')
+    'Đổi giá', (d.giaBang != null ? 'Giá bảng: ' + tien(d.giaBang) + '.' + (hoiDoiBang(d) ? '' : ' Chỉ đổi cho đơn này, không đổi bảng giá.') : '')
       + (coQuyen('sua_gia_gio') ? '' : '<br><span class="no">Bạn chưa có quyền bán khác giá – khi lưu đơn sẽ gửi chủ duyệt.</span>'));
-  if (v && v.gia > 0) { d.gia = v.gia; capNhatGio(); }
+  if (v && v.gia > 0) { d.gia = v.gia; capNhatGio(); await hoiLuuGia(d); }
 };
+// GG01: chạm thành tiền → gõ TỔNG ("3 ký lấy 420") → đơn giá = tổng / SL (làm tròn đồng; chia lẻ thì báo trước tổng thực tế)
+HD.suaTienDong = async el => {
+  const d = S.gio.dong[el.dataset.i]; if (!d) return;
+  // Điền sẵn số ĐÃ LÀM TRÒN: SL lẻ (1,1 × 3.000 = 3300.0000000000005) mà để số thực thì docTien đọc dấu chấm thành phân cách nghìn → giá khổng lồ
+  // (kiem-bao-mat 08/12). Dưới 1.000đ thì để trống (docTien hiểu số < 1000 là nghìn).
+  const cu = Math.round(d.sl * d.gia);
+  const o = [{ k: 'tien', nhan: 'Thành tiền cho ' + so(d.sl) + ' ' + d.qc, kieu: 'tien', gt: cu >= 1000 ? cu : '' }, { k: 'tinh', kieu: 'khoi' }];
+  o.khiDoi = f => { const t = docTien(f.querySelector('#h_tien').value), g = Math.round(t / d.sl), k = f.querySelector('#h_tinh');
+    k.innerHTML = t > 0 && g > 0 ? `<p class="mo" style="margin-top:6px">Đơn giá: <b>${tien(g)} / ${esc(d.qc)}</b>${g * d.sl !== t ? `<br><span class="no">Không chia chẵn – tổng sẽ là ${tien(g * d.sl)}</span>` : ''}</p>` : ''; };
+  const v = await hoi('Thành tiền – ' + d.ten + ' (' + so(d.sl) + ' ' + d.qc + ')', o, 'Đổi giá',
+    (d.giaBang != null ? 'Giá bảng: ' + tien(d.giaBang) + ' / ' + esc(d.qc) + '.' : '')
+      + (coQuyen('sua_gia_gio') ? '' : '<br><span class="no">Bạn chưa có quyền bán khác giá – khi lưu đơn sẽ gửi chủ duyệt.</span>'));
+  if (!v || !(v.tien > 0) || v.tien === cu) return;   // không đổi tổng → không đổi gì
+  const g = Math.round(v.tien / d.sl); if (!(g > 0) || g === d.gia) return;
+  d.gia = g; capNhatGio(); await hoiLuuGia(d);
+};
+// Sau khi đổi giá 1 dòng: hỏi có cập nhật giá đã lưu (bảng giá) không. Chỉ khi: có quyền "Đổi giá trong bảng giá",
+// quy cách có dòng giá RIÊNG (không phải giá quy đổi từ quy cách khác), và giá khác giá bảng.
+// NV phải có CẢ quyền "Sửa giá trong giỏ": thiếu nó mà đổi bảng giá trước thì lưu đơn lách được bước chủ duyệt đơn (kiem-bao-mat 08/12).
+// Đổi qua doi_gia_ban (máy chủ kiểm quyền; NV đổi → trigger tự đánh dấu chờ chủ duyệt).
+// Bỏ trống ô tích / Huỷ / ✕ / bấm ra ngoài = chỉ đơn này.
+const hoiDoiBang = d => coQuyen('doi_gia_ban') && (laChu() || coQuyen('sua_gia_gio')) && !d.goc && d.giaBang != null && giaHienTai(d) != null;
+async function hoiLuuGia(d) {
+  if (!hoiDoiBang(d) || d.gia === d.giaBang) return;
+  // Hỏi bằng Ô TÍCH (mặc định trống) + nút "Xong" nằm đúng chỗ nút "Đổi giá" vừa bấm: chạm đúp / bấm lại khi máy chậm
+  // chỉ trúng "Xong" → KHÔNG đổi bảng giá. Muốn đổi phải cố ý tích ô (kiem-ux 08/12).
+  const v = await hoi('Đổi luôn bảng giá?', [{ k: 'doi_bang', nhan: 'Đổi luôn bảng giá cho các đơn sau', kieu: 'hop', gt: false }], 'Xong',
+    esc(d.ten + ' (' + d.qc + '): ' + tien(d.giaBang) + ' → ' + tien(d.gia)) + '<br>Đơn này đã dùng giá mới. Tích ô dưới nếu muốn các đơn sau cũng ra giá này.'
+    + (laChu() ? '' : '<br>(Nhân viên đổi: chờ chủ duyệt.)'), 'Đóng');   // "Đóng" chứ không "Huỷ": giá đơn vẫn giữ giá mới
+  if (!v || !v.doi_bang) return;
+  const n = await cho('Đang lưu giá…', () => rpc('doi_gia_ban', { p: [{ hang_hoa_id: d.id, quy_cach: d.qc, gia_ban: d.gia }] }));
+  if (!n) return thongBao('Không lưu được vào bảng giá (quy cách không còn trong bảng giá)', 'loi');
+  // Mọi dòng cùng món, cùng quy cách (không quy đổi) nhận giá bảng mới – khỏi hiện "⚠ Bảng giá vừa đổi"
+  await taiHang(true); S.gio.dong.forEach(x => { if (x.id === d.id && x.qc === d.qc && !x.goc) x.giaBang = d.gia; }); capNhatGio();
+  thongBao('Đã cập nhật bảng giá: ' + d.ten + ' ' + d.qc + ' ' + tien(d.gia) + (laChu() ? '' : ' – chờ chủ duyệt'), 'tot');
+}
 
 // Chọn khách cho đơn
 HD.chonKhach = () => moBang('Chọn khách', veChonKhach);
