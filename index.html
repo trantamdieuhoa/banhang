@@ -108,7 +108,10 @@ a.nut{text-decoration:none;color:inherit}
 .chip b{font-weight:700}
 .mon-tim{display:block;width:100%;min-height:48px;margin-top:8px;padding:10px 12px;text-align:left;font-size:16px;color:inherit;background:#fff;border:1px solid #d6d6d6;border-radius:10px;cursor:pointer}
 .mon-tim span{display:block;font-size:14px;color:#666;margin-top:2px}
-.mon-tim.dau{border:2px solid var(--chinh)}.mon-tim .goi-dau{color:var(--chinh);font-weight:600}
+.mon-tim.dau{border:2px solid var(--chinh)}
+.doi-mon{display:block;width:100%;min-height:48px;margin-top:6px;padding:8px 12px;text-align:left;font-size:16px;color:inherit;background:#fff;border:1px solid var(--vien);border-radius:10px;cursor:pointer}
+.doi-mon span{display:block;font-size:14px;color:var(--chinh);font-weight:600;margin-top:2px}
+.doi-mon.chua{border:2px solid var(--vang);font-weight:600}.mon-tim .goi-dau{color:var(--chinh);font-weight:600}
 .chip.phu{border-style:dashed;border-color:var(--vien);color:var(--phu)}
 .chip.vang{border-color:var(--vang);color:var(--vang)}
 .chip .dem{position:absolute;top:-8px;right:-6px;background:var(--chinh);color:#fff;border-radius:10px;font-size:11px;padding:0 6px;font-weight:700}
@@ -247,7 +250,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.23';
+const BAN = '3.24';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -1752,18 +1755,17 @@ function veAI() {
 function veDongAI(d, i) {
   const h = d.id && timHang(d.id);
   // Danh sách món để chọn: món AI chọn + các món AI phân vân + món tìm tay
-  const ids = [...new Set([d.id, ...(d.khac || []), ...(d.them || [])].filter(x => x && timHang(x)))];
+  const ids = [...new Set([d.id, d.idAI, ...(d.khac || []), ...(d.them || [])].filter(x => x && timHang(x)))];
   const yeu = !h || d.chac < 0.8;
   return `<div class="the" style="${yeu ? 'border:1px solid var(--vang)' : ''}">
     <div class="dong" style="gap:8px"><input type="checkbox" data-d="aiChon" data-idx="${i}" ${d.chon ? 'checked' : ''} style="width:20px;height:20px">
       <span class="gian mo">“${esc(d.goc)}”</span>${yeu ? '<span class="the-nhan vang">xem lại</span>' : ''}</div>
-    ${ids.length ? `<select class="o" style="margin-top:6px" data-d="aiHang" data-idx="${i}">${ids.map(x => `<option value="${esc(x)}" ${x === d.id ? 'selected' : ''}>${esc(timHang(x).ten)}</option>`).join('')}</select>`
-      : '<p class="no" style="margin:6px 0">Không tìm thấy món này trong danh mục</p>'}
-    <div class="dong" style="margin-top:6px;gap:6px">
+    ${h ? `<button class="doi-mon" data-a="aiTim" data-i="${i}"><b>${esc(h.ten)}</b><span>✎ Đổi món${ids.length > 1 ? ' (' + (ids.length - 1) + ' gợi ý)' : ''}</span></button>`
+      : `<p class="no" style="margin:6px 0 0">Không tìm thấy món này trong danh mục</p><button class="doi-mon chua" data-a="aiTim" data-i="${i}">🔍 Chọn món</button>`}
+    <div class="dong" style="margin-top:10px;gap:6px">
       ${h ? (h.gia.length ? `<select class="o" style="flex:2" data-d="aiQC" data-idx="${i}">${h.gia.map(g => `<option value="${esc(g.qc)}" ${g.qc === d.qc ? 'selected' : ''}>${esc(g.qc)} · ${tien(g.g)}</option>`).join('')}</select>`
         : '<span class="the-nhan vang" style="flex:2">chưa có giá – thêm tay sau</span>') : '<span style="flex:2"></span>'}
-      <input class="o" style="flex:1;text-align:center" inputmode="decimal" value="${so(d.sl)}" data-d="aiSL" data-idx="${i}">
-      <button class="nut nho" data-a="aiTim" data-i="${i}">🔍</button></div><div id="ai-tt-${i}">${veDoiChieuTT(d, h)}</div></div>`;
+      <input class="o" style="flex:1;text-align:center" inputmode="decimal" value="${so(d.sl)}" data-d="aiSL" data-idx="${i}"></div><div id="ai-tt-${i}">${veDoiChieuTT(d, h)}</div></div>`;
 }
 // BG02: so thành tiền khách ghi tay với bảng giá (lệch ≤ 1.000đ coi như khớp). Chỉ CẢNH BÁO – giá trong đơn vẫn là giá bảng.
 function veDoiChieuTT(d, h) {
@@ -1812,9 +1814,16 @@ function qcHopLe(h, qc) {
 // Tìm tay món khác cho 1 dòng
 HD.aiTim = async el => {
   const i = +el.dataset.i, d = S.ai.dong[i];
-  const id = await timChonMon('Tìm món cho “' + d.goc + '”');   // TM01: 1 hộp gõ + chạm chọn
+  // DM01: chưa gõ thì hộp hiện sẵn món AI chọn + các món AI phân vân + món đã tìm tay trước đó
+  //   d.idAI = món AI chọn lúc đầu → đổi nhầm vẫn chọn lại được 1 chạm (kiem-ux 09/12)
+  const goiY = [...new Set([d.id, d.idAI, ...(d.khac || []), ...(d.them || [])].filter(x => x && timHang(x)))];
+  // Hộp đóng → màn duyệt vẽ lại (khác tiêu đề nên mất chỗ cuộn) → nhớ rồi trả lại chỗ cuộn
+  const than = $('#bang .than-bang'), cuon = than ? than.scrollTop : 0;
+  const traCuon = () => { const b = $('#bang .than-bang'); if (b) b.scrollTop = cuon; };
+  const id = await timChonMon('Đổi món cho “' + d.goc + '”', goiY, d.id);   // TM01: 1 hộp gõ + chạm chọn
+  traCuon();
   if (!id || S.ai.dong[i] !== d) return;   // huỷ, hoặc đã sang "Đơn khác"
-  d.them = [id, ...(d.them || [])]; d.id = id; d.qc = qcHopLe(timHang(id), d.qc); d.chac = 1; d.chon = true; veBang();
+  d.them = [id, ...(d.them || [])]; d.id = id; d.qc = qcHopLe(timHang(id), d.qc); d.chac = 1; d.chon = true; veBang(); traCuon();
 };
 // Gọi AI: chạy trong Apps Script thì dùng google.script.run; còn lại gọi link /exec (hoặc máy giả lập khi chạy thử)
 function goiAI(goi, ham) {
@@ -1935,7 +1944,7 @@ async function docAIChay2(el, manh, goc) {
   const a = S.ai;
   a.dong = (kq.dong || []).map(d => {
     const h = timHang(d.id);
-    return { goc: d.goc || '', id: h ? h.id : '', qc: qcHopLe(h, d.qc), sl: Number(d.sl) > 0 ? Number(d.sl) : 1,
+    return { goc: d.goc || '', id: h ? h.id : '', idAI: h ? h.id : '', qc: qcHopLe(h, d.qc), sl: Number(d.sl) > 0 ? Number(d.sl) : 1,
              chac: h ? Number(d.chac) || 0 : 0, khac: (d.khac || []).filter(x => x !== d.id && timHang(x)), chon: !!h,
              tt: Number(d.tt) > 0 ? Math.round(Number(d.tt)) : 0 };   // BG02: thành tiền khách ghi tay (chỉ để cảnh báo lệch)
   });
@@ -3268,7 +3277,9 @@ HD.sgTim = async el => {
 // TM01: gõ tìm → chọn 1 món trong danh mục, TẤT CẢ trong 1 hộp. Trả về mã hàng (hoặc null nếu huỷ)
 //   Ô gõ ở trên, tối đa 15 món khớp ngay dưới; gõ / sửa chữ → danh sách vẽ lại (khiDoi của hoi).
 //   Chạm 1 món = chọn luôn. Bấm "Đi"/Enter hoặc nút "Chọn món đầu" = món đầu danh sách. Không khớp → nút khoá, báo trong hộp.
-async function timChonMon(tieuDe) {
+async function timChonMon(tieuDe, goiY, dangChon) {
+  goiY = goiY || [];   // DM01: mã món gợi ý, hiện khi ô gõ còn trống
+  // dangChon = mã món dòng đang có ('' nếu dòng chưa có món) → chỉ món đó mới được ghi "✓ Đang chọn" (kiem-ux 09/12)
   let chon = '', dau = '', qCu = null;
   const o = [{ k: 'q', nhan: 'Gõ tên hàng', gt: '', goiY: 'vd: sua th, tiger' }, { k: 'kq', kieu: 'khoi', html: '' }];
   o.khiDoi = f => {
@@ -3278,12 +3289,14 @@ async function timChonMon(tieuDe) {
     const oGo = f.querySelector('#h_q');   // tắt tự sửa chữ của iPhone: "sua th" không bị đổi thành chữ khác
     oGo.setAttribute('autocorrect', 'off'); oGo.setAttribute('autocapitalize', 'none'); oGo.setAttribute('spellcheck', 'false');
     if (q === qCu) return; qCu = q;
-    const kq = q ? loc(q).slice(0, 15) : [], ds = f.querySelector('#h_kq'), nut = f.querySelector('button[type=submit]');
+    const laGoiY = !q && goiY.length, giu = laGoiY && !!dangChon && goiY[0] === dangChon, kq = q ? loc(q).slice(0, 15) : goiY.map(timHang).filter(Boolean), ds = f.querySelector('#h_kq'), nut = f.querySelector('button[type=submit]');
     dau = kq.length ? kq[0].id : ''; nut.disabled = !dau;
-    ds.innerHTML = !q ? '<p class="mo">Gõ vài chữ tên hàng – danh sách hiện ngay dưới, chạm vào món cần chọn.</p>'
+    nut.textContent = giu ? 'Giữ món đang chọn' : 'Chọn món đầu';   // món đầu = món đang chọn thì nút là "giữ"
+    ds.innerHTML = (laGoiY ? '<p class="mo" style="margin:8px 0 0"><b>Món AI gợi ý</b> – chạm để chọn, hoặc gõ tên món khác ở trên.</p>' : '')
+      + (!q && !laGoiY ? '<p class="mo">Gõ vài chữ tên hàng – danh sách hiện ngay dưới, chạm vào món cần chọn.</p>'
       : !kq.length ? `<p class="mo">Không thấy “${esc(q)}” – sửa lại chữ (gõ không dấu cũng được).</p>`
       // Món đầu viền đậm + ghi rõ: bấm "Đi" trên bàn phím (hoặc nút dưới) là chọn món này
-      : kq.map((h, i) => `<button type="button" class="mon-tim${i ? '' : ' dau'}" data-id="${esc(h.id)}"><b>${esc(h.ten)}</b><span>${esc(h.gia.length ? h.gia[0].qc + ' · ' + tien(h.gia[0].g) : h.dv)}</span>${i ? '' : '<span class="goi-dau">↵ Bấm "Đi" = chọn món này</span>'}</button>`).join('');
+      : kq.map((h, i) => `<button type="button" class="mon-tim${i || giu ? '' : ' dau'}" data-id="${esc(h.id)}"><b>${esc(h.ten)}</b><span>${esc(h.gia.length ? h.gia[0].qc + ' · ' + tien(h.gia[0].g) : h.dv)}</span>${i ? '' : giu ? '<span class="goi-dau">✓ Đang chọn</span>' : '<span class="goi-dau">↵ Bấm "Đi" = chọn món này</span>'}</button>`).join(''));
     if (!ds.dataset.gan) {   // gắn 1 lần cho hộp này
       ds.dataset.gan = '1';
       ds.addEventListener('click', e => {
