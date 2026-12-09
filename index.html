@@ -106,6 +106,9 @@ a.nut{text-decoration:none;color:inherit}
 .don-tam{flex-wrap:nowrap;overflow-x:auto;margin:0 0 2px;padding-bottom:2px}.don-tam:empty{margin-bottom:8px}.don-tam .chip{white-space:nowrap;flex:none}
 .chip{border:1px solid var(--chinh);color:var(--chinh);background:#fff;border-radius:10px;padding:7px 10px;font-size:14px;position:relative}
 .chip b{font-weight:700}
+.mon-tim{display:block;width:100%;min-height:48px;margin-top:8px;padding:10px 12px;text-align:left;font-size:16px;color:inherit;background:#fff;border:1px solid #d6d6d6;border-radius:10px;cursor:pointer}
+.mon-tim span{display:block;font-size:14px;color:#666;margin-top:2px}
+.mon-tim.dau{border:2px solid var(--chinh)}.mon-tim .goi-dau{color:var(--chinh);font-weight:600}
 .chip.phu{border-style:dashed;border-color:var(--vien);color:var(--phu)}
 .chip.vang{border-color:var(--vang);color:var(--vang)}
 .chip .dem{position:absolute;top:-8px;right:-6px;background:var(--chinh);color:#fff;border-radius:10px;font-size:11px;padding:0 6px;font-weight:700}
@@ -146,6 +149,7 @@ body.co-hoan-tac #bang .than-bang{padding-bottom:calc(96px + env(safe-area-inset
 #bang{background:var(--nen);width:100%;max-width:640px;max-height:92vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column}
 #bang .dau-bang{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--vien);background:var(--the);border-radius:16px 16px 0 0}
 #bang .dau-bang b{flex:1;font-size:16px}
+#bang.tim-mon{height:92vh}   /* TM01: hộp tìm món cao hết cỡ → ô gõ luôn ở trên, món mọc xuống trên bàn phím, không nhảy chỗ */
 #bang .dau-bang button{border:0;background:var(--nen);border-radius:20px;width:34px;height:34px;font-size:16px}
 #bang .than-bang{overflow-y:auto;padding:12px 14px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
 
@@ -243,7 +247,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.22';
+const BAN = '3.23';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -654,6 +658,7 @@ function veBang() {
   const b = S.bangs[S.bangs.length - 1];
   if (!$('#man-che')) return;
   $('#man-che').classList.toggle('an', !b);
+  $('#bang').classList.remove('tim-mon');   // TM01: hộp tìm món tự gắn lại lớp này (timChonMon)
   document.body.style.overflow = b ? 'hidden' : '';
   if (!b) return;
   const cuon = $('#bang .than-bang'); const y = cuon && cuon.dataset.k === b.tieuDe ? cuon.scrollTop : 0;
@@ -1807,13 +1812,9 @@ function qcHopLe(h, qc) {
 // Tìm tay món khác cho 1 dòng
 HD.aiTim = async el => {
   const i = +el.dataset.i, d = S.ai.dong[i];
-  const v = await hoi('Tìm món cho “' + d.goc + '”', [{ k: 'q', nhan: 'Gõ tên hàng', gt: '' }], 'Tìm');
-  if (!v || !v.q) return;
-  const kq = loc(v.q).slice(0, 15);
-  if (!kq.length) return thongBao('Không thấy "' + v.q + '"', 'loi');
-  const c = await hoi('Chọn món', [{ k: 'id', nhan: 'Món', kieu: 'chon', ds: kq.map(h => [h.id, h.ten]), gt: kq[0].id }], 'Chọn');
-  if (!c) return;
-  d.them = [c.id, ...(d.them || [])]; d.id = c.id; d.qc = qcHopLe(timHang(c.id), d.qc); d.chac = 1; d.chon = true; veBang();
+  const id = await timChonMon('Tìm món cho “' + d.goc + '”');   // TM01: 1 hộp gõ + chạm chọn
+  if (!id || S.ai.dong[i] !== d) return;   // huỷ, hoặc đã sang "Đơn khác"
+  d.them = [id, ...(d.them || [])]; d.id = id; d.qc = qcHopLe(timHang(id), d.qc); d.chac = 1; d.chon = true; veBang();
 };
 // Gọi AI: chạy trong Apps Script thì dùng google.script.run; còn lại gọi link /exec (hoặc máy giả lập khi chạy thử)
 function goiAI(goi, ham) {
@@ -3264,13 +3265,40 @@ HD.sgTim = async el => {
   const h = timHang(id), cu = h.gia.find(g => boDau(g.qc) === boDau(d.qc));
   Object.assign(d, { id, chac: 1, cu: cu ? cu.g : null, chon: d.gia > 0 && !cu }); if (cu) d.qd = cu.qd; veBang();
 };
-// Gõ tìm → chọn 1 món trong danh mục. Trả về mã hàng (hoặc null nếu huỷ)
+// TM01: gõ tìm → chọn 1 món trong danh mục, TẤT CẢ trong 1 hộp. Trả về mã hàng (hoặc null nếu huỷ)
+//   Ô gõ ở trên, tối đa 15 món khớp ngay dưới; gõ / sửa chữ → danh sách vẽ lại (khiDoi của hoi).
+//   Chạm 1 món = chọn luôn. Bấm "Đi"/Enter hoặc nút "Chọn món đầu" = món đầu danh sách. Không khớp → nút khoá, báo trong hộp.
 async function timChonMon(tieuDe) {
-  const v = await hoi(tieuDe, [{ k: 'q', nhan: 'Gõ tên hàng', gt: '' }], 'Tìm'); if (!v || !v.q) return null;
-  const kq = loc(v.q).slice(0, 15); if (!kq.length) { thongBao('Không thấy "' + v.q + '"', 'loi'); return null; }
-  const c = await hoi('Chọn món', [{ k: 'id', nhan: 'Món', kieu: 'chon', ds: kq.map(h => [h.id, h.ten]), gt: kq[0].id }], 'Chọn');
-  return c ? c.id : null;
+  let chon = '', dau = '', qCu = null;
+  const o = [{ k: 'q', nhan: 'Gõ tên hàng', gt: '', goiY: 'vd: sua th, tiger' }, { k: 'kq', kieu: 'khoi', html: '' }];
+  o.khiDoi = f => {
+    const q = f.querySelector('#h_q').value.trim();
+    // Chạm vào món làm ô gõ mất focus → trình duyệt bắn "change" TRƯỚC cú chạm; vẽ lại lúc đó sẽ gỡ mất nút vừa chạm → chữ không đổi thì thôi
+    $('#bang').classList.add('tim-mon');
+    const oGo = f.querySelector('#h_q');   // tắt tự sửa chữ của iPhone: "sua th" không bị đổi thành chữ khác
+    oGo.setAttribute('autocorrect', 'off'); oGo.setAttribute('autocapitalize', 'none'); oGo.setAttribute('spellcheck', 'false');
+    if (q === qCu) return; qCu = q;
+    const kq = q ? loc(q).slice(0, 15) : [], ds = f.querySelector('#h_kq'), nut = f.querySelector('button[type=submit]');
+    dau = kq.length ? kq[0].id : ''; nut.disabled = !dau;
+    ds.innerHTML = !q ? '<p class="mo">Gõ vài chữ tên hàng – danh sách hiện ngay dưới, chạm vào món cần chọn.</p>'
+      : !kq.length ? `<p class="mo">Không thấy “${esc(q)}” – sửa lại chữ (gõ không dấu cũng được).</p>`
+      // Món đầu viền đậm + ghi rõ: bấm "Đi" trên bàn phím (hoặc nút dưới) là chọn món này
+      : kq.map((h, i) => `<button type="button" class="mon-tim${i ? '' : ' dau'}" data-id="${esc(h.id)}"><b>${esc(h.ten)}</b><span>${esc(h.gia.length ? h.gia[0].qc + ' · ' + tien(h.gia[0].g) : h.dv)}</span>${i ? '' : '<span class="goi-dau">↵ Bấm "Đi" = chọn món này</span>'}</button>`).join('');
+    if (!ds.dataset.gan) {   // gắn 1 lần cho hộp này
+      ds.dataset.gan = '1';
+      ds.addEventListener('click', e => {
+        const b = e.target.closest('.mon-tim'); if (!b) return;
+        chon = b.dataset.id; nut.disabled = false; nut.click();   // nộp form → hoi đóng hộp
+        chanChamDen = Date.now() + 450;   // chạm thứ 2 của cú chạm đúp không được rơi xuống màn phía sau
+      });
+    }
+  };
+  const v = await hoi(tieuDe, o, 'Chọn món đầu');
+  return v ? (chon || dau || null) : null;
 }
+// Chặn mọi cú chạm trong ~0,45 giây sau khi vừa chọn món (bắt ở pha capture, trước mọi xử lý khác)
+let chanChamDen = 0;
+document.addEventListener('click', e => { if (Date.now() < chanChamDen) { e.preventDefault(); e.stopPropagation(); } }, true);
 HD.sgLuu = el => chay(el, 'Đang lưu…', async () => {
   const ds = S.sg.filter(d => d.chon && d.id && d.gia > 0); let moi = 0, doi = 0;
   const re = ds.filter(d => d.gia < 1000);
