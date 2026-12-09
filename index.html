@@ -243,7 +243,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.21';
+const BAN = '3.22';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -691,7 +691,7 @@ function hoi(tieuDe, o, chuNut, ghiChu, chuHuy) {
         let o2;
         if (f.kieu === 'chon') o2 = `<select class="o" id="${id}">${f.ds.map(x => { const [v, t] = Array.isArray(x) ? x : [x, x];
           return `<option value="${esc(v)}" ${String(v) === String(gt) ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`;
-        else if (f.kieu === 'chu') o2 = `<textarea class="o" id="${id}" rows="3">${esc(gt)}</textarea>`;
+        else if (f.kieu === 'chu') o2 = `<textarea class="o" id="${id}" rows="${f.dong || 3}">${esc(gt)}</textarea>`;
         else o2 = `<input class="o" id="${id}" value="${esc(gt)}" ${f.list ? `list="dl_${f.k}"` : ''}
           ${f.kieu === 'tien' || f.kieu === 'so' ? 'inputmode="decimal"' : f.kieu === 'sdt' ? 'inputmode="tel"' : ''}
           ${f.kieu === 'matkhau' ? 'type="password"' : f.kieu === 'email' ? 'type="email"' : ''}
@@ -1740,7 +1740,9 @@ function veAI() {
       <span class="gian">Ghi chú: ${esc(a.ghi_chu)}</span></label>` : ''}
     <div class="hang-nut"><button class="nut" data-a="aiLai">↺ Đơn khác</button>
       <button class="nut chinh" style="flex:2" data-a="aiThem" ${chon ? '' : 'disabled'}>Thêm ${chon} món vào đơn</button></div>
-    <p class="mo">Dòng vàng = AI không chắc, xem kỹ. Đơn đang lên dở (nếu có) vẫn giữ nguyên, món sẽ vào 1 đơn mới.</p>`;
+    <p class="mo">Dòng vàng = AI không chắc, xem kỹ. Đơn đang lên dở (nếu có) vẫn giữ nguyên, món sẽ vào 1 đơn mới.</p>
+    ${a.manh ? '<p class="mo">🔁 Đã đọc kỹ bằng AI mạnh.</p>' : `<button class="nut" style="width:100%;margin-top:20px" data-a="aiDocKy"${a.dangDoc ? ' disabled' : ''}>${a.dangDoc ? '🔁 Đang đọc kỹ… (20–60 giây)' : '🔁 Đọc lại kỹ (AI mạnh hơn, ~2.000đ/lượt)'}</button>
+    <p class="mo" style="margin-top:4px">Sai nhiều món thì bấm đọc lại kỹ – đọc chữ viết tay tốt hơn, chậm và đắt hơn.</p>`}`;
 }
 function veDongAI(d, i) {
   const h = d.id && timHang(d.id);
@@ -1756,7 +1758,15 @@ function veDongAI(d, i) {
       ${h ? (h.gia.length ? `<select class="o" style="flex:2" data-d="aiQC" data-idx="${i}">${h.gia.map(g => `<option value="${esc(g.qc)}" ${g.qc === d.qc ? 'selected' : ''}>${esc(g.qc)} · ${tien(g.g)}</option>`).join('')}</select>`
         : '<span class="the-nhan vang" style="flex:2">chưa có giá – thêm tay sau</span>') : '<span style="flex:2"></span>'}
       <input class="o" style="flex:1;text-align:center" inputmode="decimal" value="${so(d.sl)}" data-d="aiSL" data-idx="${i}">
-      <button class="nut nho" data-a="aiTim" data-i="${i}">🔍</button></div></div>`;
+      <button class="nut nho" data-a="aiTim" data-i="${i}">🔍</button></div><div id="ai-tt-${i}">${veDoiChieuTT(d, h)}</div></div>`;
+}
+// BG02: so thành tiền khách ghi tay với bảng giá (lệch ≤ 1.000đ coi như khớp). Chỉ CẢNH BÁO – giá trong đơn vẫn là giá bảng.
+function veDoiChieuTT(d, h) {
+  if (!(d.tt > 0)) return '';
+  const g = h && h.gia.find(x => x.qc === d.qc); if (!g) return `<p class="mo" style="margin:6px 0 0">📝 Giấy ghi ${tien(d.tt)}</p>`;
+  const bang = Math.round(g.g * d.sl);
+  return Math.abs(bang - d.tt) <= 1000 ? `<p class="mo" style="margin:6px 0 0">✓ khớp giấy ${tien(d.tt)}</p>`
+    : `<p class="no" style="margin:6px 0 0">⚠ giấy ${tien(d.tt)} – bảng giá ${tien(bang)} (${so(d.sl)} × ${tien(g.g)}) – xem lại món / số lượng</p>`;
 }
 // Ảnh đã chọn: hiện ảnh nhỏ (bấm xem to); lúc chưa đọc thì có nút ✕ bỏ từng ảnh
 function veAnhAI(choBo) {
@@ -1781,8 +1791,10 @@ HD.aiLai = () => { (S.ai.anh || []).forEach(x => URL.revokeObjectURL(x.url)); S.
 DOI.aiChon = el => { S.ai.dong[el.dataset.idx].chon = el.checked; veBang(); };
 DOI.aiKh = el => { S.ai.kh.chon = el.checked; };
 DOI.aiGc = el => { S.ai.gcChon = el.checked; };
-DOI.aiSL = el => { const n = docSo(el.value); if (n > 0) S.ai.dong[el.dataset.idx].sl = n; };
-DOI.aiQC = el => { S.ai.dong[el.dataset.idx].qc = el.value; };
+// Sửa SL / quy cách: chỉ cập nhật dòng đối chiếu của món đó – KHÔNG vẽ lại cả bảng (iPhone mất bàn phím / trượt nút, kiem-ios12 08/12)
+const capNhatTTAI = i => { const d = S.ai.dong[i], o = $('#ai-tt-' + i); if (d && o) o.innerHTML = veDoiChieuTT(d, d.id && timHang(d.id)); };
+DOI.aiSL = el => { const n = docSo(el.value); if (n > 0) S.ai.dong[el.dataset.idx].sl = n; capNhatTTAI(el.dataset.idx); };
+DOI.aiQC = el => { S.ai.dong[el.dataset.idx].qc = el.value; capNhatTTAI(el.dataset.idx); };
 DOI.aiHang = el => { const d = S.ai.dong[el.dataset.idx]; d.id = el.value; d.qc = qcHopLe(timHang(d.id), d.qc); d.chac = 1; veBang(); };
 // Quy cách AI đưa phải có trong bảng giá của món; không có thì lấy quy cách đầu tiên
 function qcHopLe(h, qc) {
@@ -1822,7 +1834,7 @@ async function goiDocDon(goi) {
   try {
     r = await fetch(CFG.url + '/functions/v1/doc_don', { method: 'POST',
       headers: { apikey: CFG.key, Authorization: 'Bearer ' + phien.access_token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tin: goi.tin, anh: goi.anh, ds: goi.ds }) });
+      body: JSON.stringify({ tin: goi.tin, anh: goi.anh, ds: goi.ds, tu: goi.tu, manh: goi.manh === true }) });
   } catch (e) { throw new Error(dichLoi('Failed to fetch') + ' – AI cần mạng, lên đơn tay vẫn được'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.loi) throw new Error(j.loi || j.message || ('AI lỗi ' + r.status));
@@ -1855,24 +1867,78 @@ function ungVienAI(tin, coAnh) {
   });
   return chon.size ? [...chon].slice(0, 300) : null;
 }
-HD.aiDoc = async el => {
+// BG02: TỪ VIẾT TẮT của tiệm gửi kèm cho AI. Chủ sửa ở Thêm → 📖 Từ viết tắt (cau_hinh 'tu_viet_tat'); chưa sửa lần nào → bộ mẫu dưới.
+// Mỗi dòng "viết tắt = nghĩa". AI ưu tiên từ điển này hơn mọi suy đoán. (Không có dữ liệu khách – để trong repo công khai được.)
+const TU_MAC_DINH = `ᶜ (chữ c nhỏ trên đầu số, trông như "3e") = cây (thuốc lá)
+T = thùng
+L = lốc
+< = loại nhỏ
+> = loại lớn
+Sgòn = Sài gòn (đối chiếu thành tiền để chọn đúng loại)
+T.long = Thăng Long
+dẹp = Thăng Long dẹp
+số vàng = Ba số vàng
+58 vg = Ba số vàng
+Mèo < = Mèo trắng (nhỏ)
+Mi lô = Milo (Sữa Lúa Mạch MILO)
+Mi lô > = Sữa Lúa Mạch MILO 4x180ml (lớn)
+T/A = Tường An
+nai vg 6 = Nai vàng 6
+A Qua = Aquafina
+Rvai = Revive
+R vé = Revive
+Rvai T = Revive Trắng
+Rvai M = Revive Chanh muối
+Rogstar = Rock Star
+Lipo = Lipovitan
+Trà 0° = Trà xanh 0 độ
+Hảo ly = Mì hảo ly`;
+const tuVietTat = () => { const t = S.cauHinh.tu_viet_tat; return t && t.ds ? t.ds : TU_MAC_DINH; };   // xoá trắng → quay về bộ mẫu
+// Danh mục gửi AI: mã|tên|quy cách|giá (cùng thứ tự quy cách). Giá CHỈ để AI đối chiếu thành tiền khách ghi tay → chọn đúng món;
+// AI không được ghi giá, giá trong đơn vẫn lấy từ bảng giá (BG01).
+const dongDanhMucAI = h => h.id + '|' + h.ten + '|' + (h.gia.map(g => g.qc).join(',') || h.dv) + '|' + h.gia.map(g => g.g).join(',');
+HD.aiDoc = el => docAIChay(el, false);
+// "🔁 Đọc lại kỹ": model mạnh (Sonnet) – đắt hơn ~20 lần, chỉ khi bấm. Đã sửa tay → hỏi lại (đọc lại sẽ bỏ phần sửa tay).
+HD.aiDocKy = async el => {
+  const a = S.ai, daSua = (a.dong || []).some(d => d.ai0 && (d.id !== d.ai0.id || d.qc !== d.ai0.qc || d.sl !== d.ai0.sl));
+  if (a.dangDoc) return;   // đang đọc (kể cả lúc hộp hỏi vừa đóng) → bấm lại không gửi thêm lượt
+  if (daSua && !await xacNhan('Đọc lại kỹ sẽ bỏ các chỗ anh/chị đã sửa tay, tốn khoảng 2.000đ. Đọc lại?', 'Đọc lại kỹ', 'Không')) return;
+  // Hộp hỏi đóng → màn duyệt vẽ lại, nút cũ (el) đã bị gỡ → lấy nút ĐANG HIỆN để khoá + hiện "Đang đọc kỹ…" (kiem-ux 08/12)
+  return docAIChay($('#bang [data-a=aiDocKy]') || el, true);
+};
+async function docAIChay(el, manh) {
+  const goc = S.ai;   // đơn đang đọc – đọc xong mà người dùng đã sang "Đơn khác" thì BỎ kết quả (kiem-ux 08/12)
+  if (goc.dangDoc) return;
+  goc.dangDoc = true;
+  try { return await docAIChay2(el, manh, goc); }
+  finally {
+    goc.dangDoc = false;
+    // màn duyệt có thể đã vẽ lúc cờ còn bật (nút "Đang đọc kỹ…" bị khoá) → vẽ lại cho nút mở ra
+    const b = $('#bang [data-a=aiDocKy]');
+    if (S.ai === goc && b && b.disabled) veBang();
+  }
+}
+async function docAIChay2(el, manh, goc) {
   const tin = (S.ai.tin || '').trim(), dsAnh = S.ai.anh || [];
   if (!tin && !dsAnh.length) return thongBao('Chưa dán tin nhắn hoặc chọn ảnh', 'loi');
   if (!S.hang.length) return thongBao(S.hangLuc ? 'Chưa có mặt hàng nào – thêm hàng trước' : 'Chưa tải xong danh mục hàng', 'loi');
   if (phien.expires_at - 120 < Date.now() / 1000) await lamMoiPhien();   // Apps Script cần token còn hạn để kiểm tra
   // Danh mục gửi cho AI: mã|tên|các quy cách có giá (chỉ ứng viên; có ảnh thì cả danh mục)
-  const ds = (ungVienAI(tin, dsAnh.length) || S.hang).map(h => h.id + '|' + h.ten + '|' + (h.gia.map(g => g.qc).join(',') || h.dv)).join('\n');
+  const ds = (ungVienAI(tin, dsAnh.length) || S.hang).map(dongDanhMucAI).join('\n');
   // Ảnh: nén (cạnh dài ≤ 2000px) rồi đổi base64 – chữ trong ảnh chụp màn hình vẫn rõ, gửi nhanh
-  const kq = await chay(el, dsAnh.length ? '🤖 Đang đọc ảnh… (10–40 giây)' : '🤖 Đang đọc… (5–15 giây)', async () => {
+  const kq = await chay(el, manh ? '🔁 Đang đọc kỹ… (20–60 giây)' : dsAnh.length ? '🤖 Đang đọc ảnh… (10–40 giây)' : '🤖 Đang đọc… (5–15 giây)', async () => {
     const anh = dsAnh.length ? await Promise.all(dsAnh.map(x => nenAnh(x.f).then(sangBase64))) : undefined;
-    return goiAI({ token: phien.access_token, tin, anh, ds });
+    return goiAI({ token: phien.access_token, tin, anh, ds, tu: tuVietTat(), manh });
   });
+  if (S.ai !== goc) return;
   const a = S.ai;
   a.dong = (kq.dong || []).map(d => {
     const h = timHang(d.id);
     return { goc: d.goc || '', id: h ? h.id : '', qc: qcHopLe(h, d.qc), sl: Number(d.sl) > 0 ? Number(d.sl) : 1,
-             chac: h ? Number(d.chac) || 0 : 0, khac: (d.khac || []).filter(x => x !== d.id && timHang(x)), chon: !!h };
+             chac: h ? Number(d.chac) || 0 : 0, khac: (d.khac || []).filter(x => x !== d.id && timHang(x)), chon: !!h,
+             tt: Number(d.tt) > 0 ? Math.round(Number(d.tt)) : 0 };   // BG02: thành tiền khách ghi tay (chỉ để cảnh báo lệch)
   });
+  a.manh = !!manh;
   a.idLog = kq.id || null; a.dong.forEach(d => { d.ai0 = { id: d.id, qc: d.qc, sl: d.sl }; });   // để đếm AI đúng / sửa tay
   a.ghi_chu = (kq.ghi_chu || '').trim(); a.gcChon = !!a.ghi_chu;
   // Tên khách trong tin: khớp đúng 1 khách cũ thì chọn sẵn, không thì gợi ý khách mới (mặc định không chọn)
@@ -1884,7 +1950,7 @@ HD.aiDoc = async el => {
   }
   if (!a.dong.length) { a.dong = null; return thongBao('AI không thấy món hàng nào trong ' + (dsAnh.length ? 'tin nhắn / ảnh' : 'tin nhắn'), 'loi'); }
   veBang();
-};
+}
 HD.aiThem = () => {
   const a = S.ai, ds = a.dong.filter(d => d.chon && d.id);
   if (!moGioMoi()) return;
@@ -2495,6 +2561,7 @@ function veThem() {
       <div class="muc dong" data-a="saoLuu"><span class="gian">💾 <b>Sao lưu dữ liệu</b><br><span class="mo">Tải Excel · tự sao lưu hằng tuần vào Drive</span></span>›</div>
       <div class="muc dong" data-a="nhatKy"><span class="gian">📋 <b>Nhật ký thay đổi</b> ${S.nkMoi ? '<span class="the-nhan do">' + (S.nkMoi >= 100 ? '99+' : S.nkMoi) + ' việc mới của NV</span>' : ''}<br><span class="mo">Ai thêm / sửa / huỷ gì: hàng, giá, khách, NCC, đơn, tiền</span></span>›</div>
       <div class="muc dong" data-a="nhanVien"><span class="gian">👤 <b>Nhân viên</b><br><span class="mo">Tạo tài khoản, duyệt, khoá</span></span>›</div>
+      <div class="muc dong" data-a="tuVietTat"><span class="gian">📖 <b>Từ viết tắt</b><br><span class="mo">Dạy AI đọc đơn hiểu cách ghi tắt của tiệm</span></span>›</div>
       <div class="muc dong" data-a="suaCuaHang"><span class="gian">🏪 <b>Cửa hàng & ngân hàng</b><br>
         <span class="mo">${esc(shop.ten || '')} · ${nh.so_tk ? esc(nh.ten_ngan_hang + ' ' + nh.so_tk) : '<span class="no">chưa có số tài khoản</span>'}</span></span>›</div>
     </div>` : coQuyen('bao_cao') ? `<div class="the ds">
@@ -2927,6 +2994,16 @@ HD.doiMatKhau = async () => {
   thongBao('Đã đổi mật khẩu', 'tot');
 };
 
+// BG02: chủ sửa từ điển viết tắt (cau_hinh 'tu_viet_tat', chỉ chủ ghi được – máy chủ chặn bằng RLS). Upsert: chưa có dòng thì thêm.
+HD.tuVietTat = async () => {
+  const v = await hoi('📖 Từ viết tắt', [{ k: 'tu', nhan: 'Mỗi dòng: viết tắt = nghĩa', kieu: 'chu', dong: 10, gt: tuVietTat() }], 'Lưu',
+    'AI đọc đơn (tin Zalo, giấy ghi tay) dùng bảng này. Thấy AI hay đọc sai chữ nào thì thêm 1 dòng, vd:<br><b>Sgòn = Sài gòn bạc</b> · <b>T/A = Tường An</b><br>Để trống = dùng bộ mẫu.');
+  if (!v) return;
+  const ds = String(v.tu || '').split('\n').map(x => x.trim()).filter(Boolean).join('\n').slice(0, 8000);
+  await cho('Đang lưu…', () => api('cau_hinh?on_conflict=khoa', { method: 'POST', body: { khoa: 'tu_viet_tat', gia_tri: { ds } },
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' } }));
+  await taiCauHinh(); thongBao(ds ? 'Đã lưu ' + ds.split('\n').length + ' từ viết tắt' : 'Đã xoá – AI dùng bộ mẫu', 'tot');
+};
 HD.suaCuaHang = async () => {
   const shop = S.cauHinh.cua_hang || {}, nh = S.cauHinh.ngan_hang || {};
   const v = await hoi('Cửa hàng & ngân hàng', [
