@@ -250,7 +250,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.24';
+const BAN = '3.25';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -1759,7 +1759,7 @@ function veDongAI(d, i) {
   const yeu = !h || d.chac < 0.8;
   return `<div class="the" style="${yeu ? 'border:1px solid var(--vang)' : ''}">
     <div class="dong" style="gap:8px"><input type="checkbox" data-d="aiChon" data-idx="${i}" ${d.chon ? 'checked' : ''} style="width:20px;height:20px">
-      <span class="gian mo">“${esc(d.goc)}”</span>${yeu ? '<span class="the-nhan vang">xem lại</span>' : ''}</div>
+      <span class="gian mo">“${esc(d.goc)}”</span>${d.hoc ? '<span class="the-nhan">📚 đã học</span>' : ''}${yeu ? '<span class="the-nhan vang">xem lại</span>' : ''}</div>
     ${h ? `<button class="doi-mon" data-a="aiTim" data-i="${i}"><b>${esc(h.ten)}</b><span>✎ Đổi món${ids.length > 1 ? ' (' + (ids.length - 1) + ' gợi ý)' : ''}</span></button>`
       : `<p class="no" style="margin:6px 0 0">Không tìm thấy món này trong danh mục</p><button class="doi-mon chua" data-a="aiTim" data-i="${i}">🔍 Chọn món</button>`}
     <div class="dong" style="margin-top:10px;gap:6px">
@@ -1907,6 +1907,21 @@ const tuVietTat = () => { const t = S.cauHinh.tu_viet_tat; return t && t.ds ? t.
 // Danh mục gửi AI: mã|tên|quy cách|giá (cùng thứ tự quy cách). Giá CHỈ để AI đối chiếu thành tiền khách ghi tay → chọn đúng món;
 // AI không được ghi giá, giá trong đơn vẫn lấy từ bảng giá (BG01).
 const dongDanhMucAI = h => h.id + '|' + h.ten + '|' + (h.gia.map(g => g.qc).join(',') || h.dv) + '|' + h.gia.map(g => g.g).join(',');
+// ── BG03-B: AI HỌC TỪ CHỖ SỬA ──
+// Chữ gốc chuẩn hoá để so: bỏ dấu, thường, bỏ "số lượng + đơn vị" đầu dòng, bỏ thành tiền ghi tay, bỏ khoảng trắng.
+//   "1 T Au Da" → "auda" · "2 lốc R vé T" → "rvet" · "1 T A Qua 1,5" → "aqua1,5" · "2ᶜ Sgòn 340" (tt 340k) → "sgon"
+const chuHoc = (goc, tt) => {
+  let c = boDau(goc).replace(/ᶜ/g, ' ').replace(/=\s*[\d.,]+.*$/, '');
+  if (tt > 0) c = c.replace(new RegExp('\\s' + Math.round(tt / 1000) + '\\s*$'), '');
+  c = c.replace(/^\s*[\d.,/½]+\s*(c|e)?\s*(thung|t|loc|l|to|cay|bao|goi|hop|chai|lon|ket|xach|kg|chuc|bich|hu)?(\s+|$)/, '');
+  return c.replace(/[^a-z0-9<>/.,%+*-]/g, '').slice(0, 60);
+};
+// Cặp dùng được: chủ dạy / chủ xác nhận, hoặc đã dạy ≥ 2 lần (máy chủ chỉ cộng 1 lần / người / ngày)
+const hocDungDuoc = e => e.chu_xac_nhan || e.so_lan >= 2;
+// chiDungDuoc: lúc đọc đơn chỉ tải cặp dùng được (nhẹ khi wifi yếu); màn 📚 tải hết (kiem-bao-mat 10/12)
+const taiHoc = chiDungDuoc => api('ai_hoc_tu?select=id,chu,hang_hoa_id,quy_cach,so_lan,chu_xac_nhan,ten_nguoi,lan_cuoi'
+    + (chiDungDuoc ? '&or=(chu_xac_nhan.is.true,so_lan.gte.2)' : '') + '&order=chu_xac_nhan.desc,so_lan.desc,lan_cuoi.desc&limit=1000')   // Supabase trả tối đa 1.000 dòng / lần
+  .then(r => Array.isArray(r) ? r : []).catch(() => null);   // lỗi mạng / máy chủ chưa nâng cấp BG03 → null (đọc đơn coi như chưa học gì)
 HD.aiDoc = el => docAIChay(el, false);
 // "🔁 Đọc lại kỹ": model mạnh (Sonnet) – đắt hơn ~20 lần, chỉ khi bấm. Đã sửa tay → hỏi lại (đọc lại sẽ bỏ phần sửa tay).
 HD.aiDocKy = async el => {
@@ -1936,6 +1951,7 @@ async function docAIChay2(el, manh, goc) {
   // Danh mục gửi cho AI: mã|tên|các quy cách có giá (chỉ ứng viên; có ảnh thì cả danh mục)
   const ds = (ungVienAI(tin, dsAnh.length) || S.hang).map(dongDanhMucAI).join('\n');
   // Ảnh: nén (cạnh dài ≤ 2000px) rồi đổi base64 – chữ trong ảnh chụp màn hình vẫn rõ, gửi nhanh
+  const phHoc = taiHoc(true);   // BG03-B: tải song song, không làm chậm lượt đọc
   const kq = await chay(el, manh ? '🔁 Đang đọc kỹ… (20–60 giây)' : dsAnh.length ? '🤖 Đang đọc ảnh… (10–40 giây)' : '🤖 Đang đọc… (5–15 giây)', async () => {
     const anh = dsAnh.length ? await Promise.all(dsAnh.map(x => nenAnh(x.f).then(sangBase64))) : undefined;
     return goiAI({ token: phien.access_token, tin, anh, ds, tu: tuVietTat(), manh });
@@ -1949,7 +1965,16 @@ async function docAIChay2(el, manh, goc) {
              tt: Number(d.tt) > 0 ? Math.round(Number(d.tt)) : 0 };   // BG02: thành tiền khách ghi tay (chỉ để cảnh báo lệch)
   });
   a.manh = !!manh;
-  a.idLog = kq.id || null; a.dong.forEach(d => { d.ai0 = { id: d.id, qc: d.qc, sl: d.sl }; });   // để đếm AI đúng / sửa tay
+  // BG03-B: chữ gốc trùng 1 cặp đã học dùng được → tự chọn món đó, gắn "📚 đã học" (món AI chọn chuyển xuống gợi ý)
+  const hoc = (await phHoc) || []; if (S.ai !== goc) return;
+  a.dong.forEach(d => {
+    const c = chuHoc(d.goc, d.tt); if (c.length < 2) return;
+    const e = hoc.find(x => x.chu === c && hocDungDuoc(x) && timHang(x.hang_hoa_id)); if (!e) return;
+    const h = timHang(e.hang_hoa_id);
+    if (d.id && d.id !== h.id) d.khac = [d.id].concat((d.khac || []).filter(x => x !== h.id));
+    d.id = h.id; d.qc = qcHopLe(h, e.quy_cach || d.qc); d.chac = Math.max(d.chac, 0.95); d.chon = true; d.hoc = true;
+  });
+  a.idLog = kq.id || null; a.dong.forEach(d => { d.ai0 = { id: d.id, qc: d.qc, sl: d.sl, chac: d.chac }; });   // để đếm AI đúng / sửa tay + biết dòng nào cần dạy
   a.ghi_chu = (kq.ghi_chu || '').trim(); a.gcChon = !!a.ghi_chu;
   // Tên khách trong tin: khớp đúng 1 khách cũ thì chọn sẵn, không thì gợi ý khách mới (mặc định không chọn)
   const ten = (kq.ten_khach || '').trim(); a.kh = null;
@@ -1974,6 +1999,10 @@ HD.aiThem = () => {
     if (doi) themVaoGio(h, doi.qc, doi.qd, doi.gia, doi.gia, doi.n * d.sl, false, { qc: gg.qc, n: doi.n });
     else themVaoGio(h, gg.qc, gg.qd, gg.g, gg.g, d.sl);
   });
+  // BG03-B: dạy AI (không chờ, lỗi thì thôi). Chỉ gửi chữ hàng hoá – không gửi tên khách / tin nhắn.
+  const day = a.dong.filter(d => d.chon && d.id && d.ai0 && (d.id !== d.ai0.id || d.qc !== d.ai0.qc || d.ai0.chac < 0.8))
+    .map(d => ({ chu: chuHoc(d.goc, d.tt), id: d.id, qc: d.qc })).filter(x => x.chu.length >= 2);
+  if (day.length) rpc('ai_ghi_hoc', { p_ds: day }).catch(() => {});
   // Đếm: món AI đọc đúng (giữ nguyên món + quy cách + số lượng) / món phải sửa, bỏ, hoặc AI không tìm ra
   if (a.idLog) { const dung = a.dong.filter(d => d.chon && d.ai0 && d.ai0.id && d.id === d.ai0.id && d.qc === d.ai0.qc && d.sl === d.ai0.sl).length;
     rpc('ai_ghi_ket_qua', { p_id: a.idLog, p_dung: dung, p_sua: a.dong.length - dung }).catch(() => {}); }
@@ -2572,6 +2601,7 @@ function veThem() {
       <div class="muc dong" data-a="nhatKy"><span class="gian">📋 <b>Nhật ký thay đổi</b> ${S.nkMoi ? '<span class="the-nhan do">' + (S.nkMoi >= 100 ? '99+' : S.nkMoi) + ' việc mới của NV</span>' : ''}<br><span class="mo">Ai thêm / sửa / huỷ gì: hàng, giá, khách, NCC, đơn, tiền</span></span>›</div>
       <div class="muc dong" data-a="nhanVien"><span class="gian">👤 <b>Nhân viên</b><br><span class="mo">Tạo tài khoản, duyệt, khoá</span></span>›</div>
       <div class="muc dong" data-a="tuVietTat"><span class="gian">📖 <b>Từ viết tắt</b><br><span class="mo">Dạy AI đọc đơn hiểu cách ghi tắt của tiệm</span></span>›</div>
+      <div class="muc dong" data-a="aiHoc"><span class="gian">📚 <b>AI đã học</b><br><span class="mo">Chữ AI tự nhớ từ chỗ anh/chị sửa khi đọc đơn – xoá chỗ học sai</span></span>›</div>
       <div class="muc dong" data-a="suaCuaHang"><span class="gian">🏪 <b>Cửa hàng & ngân hàng</b><br>
         <span class="mo">${esc(shop.ten || '')} · ${nh.so_tk ? esc(nh.ten_ngan_hang + ' ' + nh.so_tk) : '<span class="no">chưa có số tài khoản</span>'}</span></span>›</div>
     </div>` : coQuyen('bao_cao') ? `<div class="the ds">
@@ -3005,6 +3035,31 @@ HD.doiMatKhau = async () => {
 };
 
 // BG02: chủ sửa từ điển viết tắt (cau_hinh 'tu_viet_tat', chỉ chủ ghi được – máy chủ chặn bằng RLS). Upsert: chưa có dòng thì thêm.
+function veAIHoc() {
+  const ds = S.aiHoc;
+  if (S.aiHocTai) return '<p class="mo">Đang tải…</p>';
+  if (!ds) return '<p class="no">Không tải được – kiểm tra mạng rồi mở lại.</p>';
+  // Cặp AI đang dùng cho mỗi chữ = cặp đầu tiên dùng được (cùng thứ tự app dùng khi đọc đơn)
+  const dung = {}; ds.forEach(e => { if (!dung[e.chu] && hocDungDuoc(e) && timHang(e.hang_hoa_id)) dung[e.chu] = e.id; });
+  const ten = id => { const h = timHang(id); return h ? h.ten : '(món đã ngừng bán)'; };
+  return `<p class="mo" style="margin:0 0 10px">Mỗi lần bấm "Thêm vào đơn" ở màn đọc đơn, chỗ đổi món (và dòng "xem lại" anh/chị giữ nguyên) được ghi lại. Lần sau gặp đúng chữ đó, AI tự chọn món (nhãn 📚).
+    Chủ dạy là dùng ngay (và thay cặp cũ cùng chữ); nhân viên dạy cần 2 lần (2 ngày hoặc 2 người).</p>`
+    + (ds.length >= 1000 ? '<p class="mo">Đang hiện 1.000 cặp hay dùng nhất.</p>' : '')
+    + (!ds.length ? '<p class="mo">Chưa học chữ nào.</p>' : ds.map(e => {
+      const trang = dung[e.chu] === e.id ? ' · <b>đang dùng</b>' : dung[e.chu] ? ' · bị thay' : !hocDungDuoc(e) ? ' · chờ đủ 2 lần mới dùng' : '';
+      // chữ chuẩn hoá không có khoảng trắng → cho ngắt giữa chữ, không tràn dưới nút (kiem-ux 10/12); nút cách chữ bằng margin (iOS 12 không có flex gap)
+      return `<div class="the dong" style="align-items:center"><span class="gian" style="min-width:0;overflow-wrap:break-word"><b style="word-break:break-all">“${esc(e.chu)}”</b> → ${esc(ten(e.hang_hoa_id))}${e.quy_cach ? ' · ' + esc(e.quy_cach) : ''}
+        <br><span class="mo">${e.so_lan} lần${e.chu_xac_nhan ? ' · ✓ chủ' : ''}${trang}${e.ten_nguoi ? ' · ' + esc(e.ten_nguoi) : ''}</span></span>
+        <button class="nut nho do" data-a="aiXoaHoc" data-id="${e.id}" style="min-width:56px;min-height:44px;margin-left:8px">Xoá</button></div>`; }).join(''));
+}
+HD.aiHoc = async () => { S.aiHocTai = true; moBang('📚 AI đã học', veAIHoc); S.aiHoc = await taiHoc(); S.aiHocTai = false; veBang(); };
+HD.aiXoaHoc = async el => {
+  const e = (S.aiHoc || []).find(x => String(x.id) === el.dataset.id); if (!e) return;
+  const h = timHang(e.hang_hoa_id);
+  if (!await xacNhan(`Xoá chữ “${e.chu}” → ${h ? h.ten : '(món đã ngừng bán)'}? AI sẽ không tự chọn món này nữa.`, 'Xoá', 'Không')) return;
+  try { await rpc('ai_xoa_hoc', { p_id: e.id }); thongBao('Đã xoá', 'tot'); } catch (x) { thongBao(x.message, 'loi'); }
+  S.aiHoc = await taiHoc(); veBang();
+};
 HD.tuVietTat = async () => {
   const v = await hoi('📖 Từ viết tắt', [{ k: 'tu', nhan: 'Mỗi dòng: viết tắt = nghĩa', kieu: 'chu', dong: 10, gt: tuVietTat() }], 'Lưu',
     'AI đọc đơn (tin Zalo, giấy ghi tay) dùng bảng này. Thấy AI hay đọc sai chữ nào thì thêm 1 dòng, vd:<br><b>Sgòn = Sài gòn bạc</b> · <b>T/A = Tường An</b><br>Để trống = dùng bộ mẫu.');
