@@ -250,7 +250,7 @@ setTimeout(function () {
 
 // ── 1. CẤU HÌNH ──────────────────────────────────────────────────────
 // Số bản hiện ở cuối tab Thêm. MỖI LẦN ĐƯA BẢN MỚI LÊN PHẢI ĐỔI SỐ NÀY (để biết điện thoại đã nhận bản mới chưa).
-const BAN = '3.25';
+const BAN = '3.26';
 const CFG = {
   url: 'https://mrfwdmpdkhnhfblldzba.supabase.co',
   key: 'sb_publishable_92KnloG8NcjLUmpr92s6xw_7yPlsYJ3',  // khoá CÔNG KHAI – để ở đây là an toàn
@@ -1844,7 +1844,7 @@ async function goiDocDon(goi) {
   try {
     r = await fetch(CFG.url + '/functions/v1/doc_don', { method: 'POST',
       headers: { apikey: CFG.key, Authorization: 'Bearer ' + phien.access_token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tin: goi.tin, anh: goi.anh, ds: goi.ds, tu: goi.tu, manh: goi.manh === true }) });
+      body: JSON.stringify({ tin: goi.tin, anh: goi.anh, ds: goi.ds, tu: goi.tu, manh: goi.manh === true, hoc: goi.hoc || '', cach: goi.cach || '' }) });
   } catch (e) { throw new Error(dichLoi('Failed to fetch') + ' – AI cần mạng, lên đơn tay vẫn được'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.loi) throw new Error(j.loi || j.message || ('AI lỗi ' + r.status));
@@ -1903,6 +1903,8 @@ Rogstar = Rock Star
 Lipo = Lipovitan
 Trà 0° = Trà xanh 0 độ
 Hảo ly = Mì hảo ly`;
+// BG03-A: cách đọc ảnh – 'cu' (1 lần AI rẻ) hoặc '2buoc' (AI mạnh chép chữ + AI rẻ đối chiếu). Chủ chọn ở Thêm → 📷 Đọc ảnh.
+const cachDocAnh = () => ((S.cauHinh.doc_anh || {}).cach === '2buoc' ? '2buoc' : 'cu');
 const tuVietTat = () => { const t = S.cauHinh.tu_viet_tat; return t && t.ds ? t.ds : TU_MAC_DINH; };   // xoá trắng → quay về bộ mẫu
 // Danh mục gửi AI: mã|tên|quy cách|giá (cùng thứ tự quy cách). Giá CHỈ để AI đối chiếu thành tiền khách ghi tay → chọn đúng món;
 // AI không được ghi giá, giá trong đơn vẫn lấy từ bảng giá (BG01).
@@ -1952,9 +1954,12 @@ async function docAIChay2(el, manh, goc) {
   const ds = (ungVienAI(tin, dsAnh.length) || S.hang).map(dongDanhMucAI).join('\n');
   // Ảnh: nén (cạnh dài ≤ 2000px) rồi đổi base64 – chữ trong ảnh chụp màn hình vẫn rõ, gửi nhanh
   const phHoc = taiHoc(true);   // BG03-B: tải song song, không làm chậm lượt đọc
-  const kq = await chay(el, manh ? '🔁 Đang đọc kỹ… (20–60 giây)' : dsAnh.length ? '🤖 Đang đọc ảnh… (10–40 giây)' : '🤖 Đang đọc… (5–15 giây)', async () => {
+  const kq = await chay(el, manh ? '🔁 Đang đọc kỹ… (20–60 giây)' : dsAnh.length && cachDocAnh() === '2buoc' ? '🤖 Đọc 2 bước… (20–60 giây)' : dsAnh.length ? '🤖 Đang đọc ảnh… (10–40 giây)' : '🤖 Đang đọc… (5–15 giây)', async () => {
     const anh = dsAnh.length ? await Promise.all(dsAnh.map(x => nenAnh(x.f).then(sangBase64))) : undefined;
-    return goiAI({ token: phien.access_token, tin, anh, ds, tu: tuVietTat(), manh });
+    // BG03-A: gửi kèm chữ tiệm đã dạy (cặp dùng được, tối đa 300) + cách đọc ảnh chủ chọn (Thêm → 📷 Đọc ảnh)
+    const hocDs = (await phHoc) || [];
+    const hoc = hocDs.slice(0, 300).map(e => { const h = timHang(e.hang_hoa_id); return h ? e.chu + ' = ' + h.id + '|' + h.ten + '|' + (e.quy_cach || '') : ''; }).filter(Boolean).join('\n');
+    return goiAI({ token: phien.access_token, tin, anh, ds, tu: tuVietTat(), manh, hoc, cach: cachDocAnh() });
   });
   if (S.ai !== goc) return;
   const a = S.ai;
@@ -2601,6 +2606,7 @@ function veThem() {
       <div class="muc dong" data-a="nhatKy"><span class="gian">📋 <b>Nhật ký thay đổi</b> ${S.nkMoi ? '<span class="the-nhan do">' + (S.nkMoi >= 100 ? '99+' : S.nkMoi) + ' việc mới của NV</span>' : ''}<br><span class="mo">Ai thêm / sửa / huỷ gì: hàng, giá, khách, NCC, đơn, tiền</span></span>›</div>
       <div class="muc dong" data-a="nhanVien"><span class="gian">👤 <b>Nhân viên</b><br><span class="mo">Tạo tài khoản, duyệt, khoá</span></span>›</div>
       <div class="muc dong" data-a="tuVietTat"><span class="gian">📖 <b>Từ viết tắt</b><br><span class="mo">Dạy AI đọc đơn hiểu cách ghi tắt của tiệm</span></span>›</div>
+      <div class="muc dong" data-a="docAnh"><span class="gian">📷 <b>Đọc ảnh giấy viết tay</b><br><span class="mo">${cachDocAnh() === '2buoc' ? '2 bước (AI mạnh chép chữ) · ~300đ/ảnh' : 'Cách cũ (1 lần AI rẻ) · ~100đ/ảnh'}</span></span>›</div>
       <div class="muc dong" data-a="aiHoc"><span class="gian">📚 <b>AI đã học</b><br><span class="mo">Chữ AI tự nhớ từ chỗ anh/chị sửa khi đọc đơn – xoá chỗ học sai</span></span>›</div>
       <div class="muc dong" data-a="suaCuaHang"><span class="gian">🏪 <b>Cửa hàng & ngân hàng</b><br>
         <span class="mo">${esc(shop.ten || '')} · ${nh.so_tk ? esc(nh.ten_ngan_hang + ' ' + nh.so_tk) : '<span class="no">chưa có số tài khoản</span>'}</span></span>›</div>
@@ -3059,6 +3065,16 @@ HD.aiXoaHoc = async el => {
   if (!await xacNhan(`Xoá chữ “${e.chu}” → ${h ? h.ten : '(món đã ngừng bán)'}? AI sẽ không tự chọn món này nữa.`, 'Xoá', 'Không')) return;
   try { await rpc('ai_xoa_hoc', { p_id: e.id }); thongBao('Đã xoá', 'tot'); } catch (x) { thongBao(x.message, 'loi'); }
   S.aiHoc = await taiHoc(); veBang();
+};
+HD.docAnh = async () => {
+  const v = await hoi('📷 Đọc ảnh giấy viết tay', [{ k: 'cach', nhan: 'Cách đọc khi có ẢNH', kieu: 'chon', gt: cachDocAnh(),
+    ds: [['cu', 'Cách cũ (~100đ/ảnh)'], ['2buoc', '2 bước – đọc kỹ hơn (~300đ/ảnh)']] }], 'Lưu',   // chữ ngắn: ô chọn iPhone không cắt mất giá
+    '"2 bước": AI mạnh chép chữ trên ảnh, AI rẻ chọn món – chữ viết tay đọc đúng hơn nhiều. Tin Zalo đánh máy luôn đọc 1 lần như cũ. "🔁 Đọc lại kỹ" vẫn dùng AI mạnh cả gói (~2.600đ).');
+  if (!v) return;
+  await cho('Đang lưu…', () => api('cau_hinh?on_conflict=khoa', { method: 'POST', body: { khoa: 'doc_anh', gia_tri: { cach: v.cach === '2buoc' ? '2buoc' : 'cu' } },
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' } }));
+  await taiCauHinh(); veTab(); veBang();   // veTab: dòng phụ ở tab Thêm đổi ngay (kiem-ux 10/12)
+  thongBao(cachDocAnh() === '2buoc' ? 'Đọc ảnh: 2 bước' : 'Đọc ảnh: cách cũ', 'tot');
 };
 HD.tuVietTat = async () => {
   const v = await hoi('📖 Từ viết tắt', [{ k: 'tu', nhan: 'Mỗi dòng: viết tắt = nghĩa', kieu: 'chu', dong: 10, gt: tuVietTat() }], 'Lưu',
